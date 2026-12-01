@@ -140,3 +140,13 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** added a focused T13 test first, then implemented the pure domain transition from an initial request to `Opening(direction)` plus `Green(direction)`. Both directions and the event-log message forms are checked. The coordinator actor and remaining transitions are not implemented yet.
 - **Wrong, and how it was noticed:** the first full verification found PMD violations in the new test's assertion style; split the checks and added assertion messages without weakening rules. `./mvnw spotless:apply` and `./mvnw verify` then passed under JDK 21.0.12.
 - **Skill used (if any):** java-lsp-tools.
+
+### 14. Opening and green-acknowledgement transitions
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** continue the coordinator's pure domain decisions through T16.
+- **Context given:** SPEC.md 3.3 and TEST.md 3.1; the existing T13 implementation.
+- **Prompt (summary):** continue implementation in small TDD increments, surface any uncertain decisions, and report completed and remaining work.
+- **Accepted:** added focused failing tests, then implemented T14 request counting during `Opening`, one `StartHold(activeDirection)` action for the first opposite request only, and T15/T16 selection of `Active` or `Holding` when green is acknowledged. Updated T13's result to include immutable waiting counts and action lists; covered both directions and repeated requests. No actor, timers, ports, launcher wiring, or scenarios were added.
+- **Wrong, and how it was noticed:** verification first flagged repeated `"direction"` literals under PMD; replaced them with one named constant. `./mvnw spotless:apply` and `./mvnw verify` passed under JDK 21.0.12, including architecture and coverage gates.
+- **Skill used (if any):** none.
