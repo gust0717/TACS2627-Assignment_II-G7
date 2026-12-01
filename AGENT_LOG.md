@@ -120,3 +120,23 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** one job with three fail-fast stages; a run on ready pull requests into any branch, on `main` and by hand (a manual run never releases); a release per merge to `main`, with the jar and the coverage report; a ruleset on `main`, to be set by the repository owner; the workflow run locally with act before the pull request; a `skipUnitTests` property, used only by CI, so that no test runs twice. `-T1C` rejected (one module, no gain).
 - **Wrong, and how it was noticed:** TODO (students).
 - **Skill used (if any):** superpowers:brainstorming, superpowers:writing-plans, superpowers:subagent-driven-development.
+
+### 12. Tunnel behavior specification
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** complete the tunnel behavior contract in SPEC.md and TEST.md before controller implementation.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, README.md, the assignment PDF, and the existing scenario/tracecheck conventions.
+- **Prompt (summary):** after finding the tunnel behavior and scenarios were TODO, the user chose specification-first and deferred code until a test-first pull request; clarify traffic flow, hold and clearance timings.
+- **Accepted:** red/green lights; a 30 s hold after an opposite-direction request; wait for the lane to empty and the old red to be acknowledged; a 5 s all-red clearance; 60 s batch-clear bound, 25 s signal-handoff bound and 120 s total green-response bound. Updated SPEC.md and TEST.md only; code and scenarios remain for the test-first implementation.
+- **Wrong, and how it was noticed:** an initial draft allowed immediate direction switching and could alternate green without giving a waiting direction time to start; identified while tracing the state machine, then clarified with the user and added the hold and all-red interval. The shell initially selected Java 8, so Spotless could not load; rerunning with the installed JDK 21.0.12 passed `spotless:apply` and `verify`. No independent review was run.
+- **Skill used (if any):** none.
+
+### 13. First lane-coordinator transition
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** begin the domain implementation with the first request transition.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing JDK actor runtime.
+- **Prompt (summary):** start implementing the tunnel controller incrementally, using test-driven development without writing the full test suite now.
+- **Accepted:** added a focused T13 test first, then implemented the pure domain transition from an initial request to `Opening(direction)` plus `Green(direction)`. Both directions and the event-log message forms are checked. The coordinator actor and remaining transitions are not implemented yet.
+- **Wrong, and how it was noticed:** the first full verification found PMD violations in the new test's assertion style; split the checks and added assertion messages without weakening rules. `./mvnw spotless:apply` and `./mvnw verify` then passed under JDK 21.0.12.
+- **Skill used (if any):** java-lsp-tools.
