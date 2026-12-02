@@ -114,7 +114,11 @@ SPEC.md: for example `@S1 @J1 @J2 @A1 @A2 @P1 @P2`. The step vocabulary
 (`When` and `And` are interchangeable; `A` may be `B`):
 
 - `Given the system is started` — starts the whole system through `launcher`
-  at `SPEED_FACTOR`; its log is written to `target/scenarios/<name>.actual.txt`.
+  at `SPEED_FACTOR`; its log is written to
+  `target/scenarios/<name>-L<line>.actual.txt`, where `<line>` is the line of
+  the scenario or outline row, so that each run of a race keeps its own log,
+  and tracecheck's verdict (with the alternative matched) next to it, in
+  `<name>-L<line>.tracecheck.txt`.
 - `When driver A arrives` — the input `Arrive(A)` at device A.
 - `When drivers A and B arrive together` — `Arrive(A)` then `Arrive(B)`, with
   no wait between them, so their requests race to the coordinator.

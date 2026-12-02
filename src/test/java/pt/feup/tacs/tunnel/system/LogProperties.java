@@ -2,9 +2,7 @@ package pt.feup.tacs.tunnel.system;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import pt.feup.tacs.tunnel.domain.LaneCoordinator.Direction;
@@ -35,7 +33,7 @@ final class LogProperties {
     List<Event> events = new ArrayList<>();
     for (String line : lines) {
       Matcher matcher = LINE.matcher(line);
-      if (!line.isBlank() && !line.startsWith("#") && matcher.matches()) {
+      if (!line.startsWith("#") && matcher.matches()) {
         String text = matcher.group(1).trim().replaceAll("\\s+", " ");
         events.add(new Event(Long.parseLong(matcher.group(2)), text));
       }
@@ -49,63 +47,16 @@ final class LogProperties {
 
   /** P1: never both green; a change of direction waits for an empty lane and the all-red time. */
   static List<String> p1Violations(List<Event> log, Duration clearance) {
-    Lights lights = new Lights();
-    Map<Direction, Integer> inside = counts();
-    Map<Direction, Long> emptied = new EnumMap<>(Direction.class);
-    List<String> violations = new ArrayList<>();
+    Lane lane = new Lane(clearance.toMillis());
     for (Event event : log) {
-      Matcher light = LIGHT.matcher(event.text());
-      Matcher entered = ENTERED.matcher(event.text());
-      Matcher exited = EXITED.matcher(event.text());
-      if (light.matches()) {
-        Direction end = Direction.valueOf(light.group(1));
-        if (GREEN.equals(light.group(2))) {
-          checkGreen(event, end, lights, inside, emptied, clearance, violations);
-        }
-        lights.set(end, GREEN.equals(light.group(2)), event.millis());
-      } else if (entered.matches()) {
-        inside.merge(Direction.valueOf(entered.group(1)), 1, Integer::sum);
-      } else if (exited.matches()) {
-        Direction from = Direction.valueOf(exited.group(1));
-        if (inside.get(from) > 0) {
-          inside.merge(from, -1, Integer::sum);
-          if (inside.get(from) == 0) {
-            emptied.put(from, event.millis());
-          }
-        }
-      }
+      lane.accept(event);
     }
-    return violations;
-  }
-
-  private static void checkGreen(
-      Event event,
-      Direction end,
-      Lights lights,
-      Map<Direction, Integer> inside,
-      Map<Direction, Long> emptied,
-      Duration clearance,
-      List<String> violations) {
-    Direction other = end.opposite();
-    if (lights.green(other)) {
-      violations.add(event + ": both lights green");
-    }
-    if (inside.get(other) > 0) {
-      violations.add(event + ": " + inside.get(other) + " vehicle(s) from " + other + " inside");
-    }
-    if (lights.everGreen(other)) {
-      long released = Math.max(lights.lastRed(other), emptied.getOrDefault(other, 0L));
-      if (event.millis() - released < clearance.toMillis()) {
-        violations.add(
-            event + ": only " + (event.millis() - released) + " ms of all-red after " + other);
-      }
-    }
+    return lane.violations;
   }
 
   /** P2: a request at a red light is followed by its green within the limit plus the slack. */
   static List<String> p2Violations(List<Event> log, Duration limit, Duration slack) {
     Lights lights = new Lights();
-    long end = log.isEmpty() ? 0 : log.get(log.size() - 1).millis();
     long bound = limit.toMillis() + slack.toMillis();
     List<String> violations = new ArrayList<>();
     for (int index = 0; index < log.size(); index++) {
@@ -113,65 +64,113 @@ final class LogProperties {
       Matcher light = LIGHT.matcher(event.text());
       Matcher request = REQUEST.matcher(event.text());
       if (light.matches()) {
-        lights.set(Direction.valueOf(light.group(1)), GREEN.equals(light.group(2)), event.millis());
-      } else if (request.matches() && !lights.green(Direction.valueOf(request.group(1)))) {
-        Direction direction = Direction.valueOf(request.group(1));
-        Long green = nextGreen(log, index, direction);
-        if (green == null ? end > event.millis() + bound : green - event.millis() > bound) {
-          violations.add(
-              event
-                  + ": green at "
-                  + direction
-                  + (green == null ? " never" : " at " + green)
-                  + " ms");
-        }
+        lights.set(end(light), GREEN.equals(light.group(2)), event.millis());
+      } else if (request.matches() && !lights.isGreen(end(request))) {
+        checkResponse(log, index, end(request), bound, violations);
       }
     }
     return violations;
   }
 
-  private static Long nextGreen(List<Event> log, int from, Direction direction) {
-    String green = "Out(Device" + direction + ", Green(" + direction + "))";
-    for (int index = from + 1; index < log.size(); index++) {
-      if (log.get(index).text().equals(green)) {
-        return log.get(index).millis();
+  private static void checkResponse(
+      List<Event> log, int requestIndex, Direction end, long bound, List<String> violations) {
+    Event request = log.get(requestIndex);
+    long lastMillis = log.get(log.size() - 1).millis();
+    String green = "Out(Device" + end + ", Green(" + end + "))";
+    for (int index = requestIndex + 1; index < log.size(); index++) {
+      Event event = log.get(index);
+      if (event.text().equals(green)) {
+        if (event.millis() - request.millis() > bound) {
+          violations.add(request + ": green at " + end + " only at " + event.millis() + " ms");
+        }
+        return;
       }
     }
-    return null;
+    if (lastMillis > request.millis() + bound) {
+      violations.add(request + ": no green at " + end);
+    }
   }
 
-  private static Map<Direction, Integer> counts() {
-    Map<Direction, Integer> counts = new EnumMap<>(Direction.class);
-    for (Direction direction : Direction.values()) {
-      counts.put(direction, 0);
+  private static Direction end(Matcher matcher) {
+    return Direction.valueOf(matcher.group(1));
+  }
+
+  /** The state P1 needs: the lights, the vehicles inside by direction, when the lane emptied. */
+  private static final class Lane {
+    private final long clearanceMillis;
+    private final Lights lights = new Lights();
+    private final int[] inside = new int[Direction.values().length];
+    private final long[] emptiedAt = new long[Direction.values().length];
+    private final List<String> violations = new ArrayList<>();
+
+    Lane(long clearanceMillis) {
+      this.clearanceMillis = clearanceMillis;
     }
-    return counts;
+
+    void accept(Event event) {
+      Matcher light = LIGHT.matcher(event.text());
+      Matcher entered = ENTERED.matcher(event.text());
+      Matcher exited = EXITED.matcher(event.text());
+      if (light.matches()) {
+        boolean green = GREEN.equals(light.group(2));
+        if (green) {
+          checkGreen(event, end(light));
+        }
+        lights.set(end(light), green, event.millis());
+      } else if (entered.matches()) {
+        inside[end(entered).ordinal()]++;
+      } else if (exited.matches()) {
+        exit(end(exited), event.millis());
+      }
+    }
+
+    // An exit with no vehicle of that direction inside is not counted (TEST.md S4).
+    private void exit(Direction from, long millis) {
+      if (inside[from.ordinal()] > 0) {
+        inside[from.ordinal()]--;
+        emptiedAt[from.ordinal()] = millis;
+      }
+    }
+
+    private void checkGreen(Event event, Direction end) {
+      Direction other = end.opposite();
+      if (lights.isGreen(other)) {
+        violations.add(event + ": both lights green");
+      }
+      if (inside[other.ordinal()] > 0) {
+        violations.add(event + ": " + inside[other.ordinal()] + " vehicle(s) from " + other);
+      }
+      long released = Math.max(lights.lastRedAt(other), emptiedAt[other.ordinal()]);
+      if (lights.everGreen(other) && event.millis() - released < clearanceMillis) {
+        violations.add(event + ": " + (event.millis() - released) + " ms of all-red");
+      }
+    }
   }
 
   /** The lights as the devices' outputs set them; both red at the start. */
   private static final class Lights {
-    private final Map<Direction, Boolean> green = new EnumMap<>(Direction.class);
-    private final Map<Direction, Long> lastRed = new EnumMap<>(Direction.class);
+    private final boolean[] green = new boolean[Direction.values().length];
+    private final boolean[] wasGreen = new boolean[Direction.values().length];
+    private final long[] redAt = new long[Direction.values().length];
 
-    boolean green(Direction direction) {
-      return green.getOrDefault(direction, false);
+    boolean isGreen(Direction direction) {
+      return green[direction.ordinal()];
     }
 
     boolean everGreen(Direction direction) {
-      return green.containsKey(direction);
+      return wasGreen[direction.ordinal()];
     }
 
-    long lastRed(Direction direction) {
-      return lastRed.getOrDefault(direction, 0L);
+    long lastRedAt(Direction direction) {
+      return redAt[direction.ordinal()];
     }
 
     void set(Direction direction, boolean isGreen, long millis) {
-      if (!isGreen && green(direction)) {
-        lastRed.put(direction, millis);
+      if (!isGreen && green[direction.ordinal()]) {
+        redAt[direction.ordinal()] = millis;
       }
-      if (isGreen || green.containsKey(direction)) {
-        green.put(direction, isGreen);
-      }
+      green[direction.ordinal()] = isGreen;
+      wasGreen[direction.ordinal()] |= isGreen;
     }
   }
 }

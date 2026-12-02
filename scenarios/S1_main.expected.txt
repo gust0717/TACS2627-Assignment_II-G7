@@ -1,0 +1,111 @@
+# S1 Main direction handoff (TEST.md section 2). Checks J1, J2, A1, A2, P1, P2.
+# Derived from SPEC.md (Table 4, Table 4b, section 3.3) and TEST.md only,
+# without reading the implementation or any actual log.
+# Times are real-system ms. Every input is followed by EVENT_SEPARATION, and
+# no timer expires within EVENT_SEPARATION of an input, so each chain of hops
+# is complete before the next starts and the whole order is fixed: no gaps.
+#
+# Driver A arrives at an idle tunnel: A's green handoff.
+Out(Driver, Arrive(A))
+In(DeviceA, Arrive(A))  # T7 (device A Red, waitingCount 0 -> 1)
+Out(DeviceA, Waiting(A))
+In(EndA, Waiting(A))  # T1 (EndA Red)
+Out(EndA, Request(A))
+tA: In(Lane, Request(A))  # T13 Idle -> OpeningA, latch A (waiting A = 1)
+Out(Lane, Green(A))
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+Out(EndA, Green(A))
+In(DeviceA, Green(A))  # T11 Red -> Green
+Out(DeviceA, Green(A))  within 120000 of tA  # P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T15 OpeningA -> ActiveA (no B waiting)
+#
+# A second driver arrives at A, after the green acknowledgement.
+Out(Driver, Arrive(A))
+In(DeviceA, Arrive(A))  # T7 (device A Green, waitingCount 1 -> 2)
+Out(DeviceA, Waiting(A))
+In(EndA, Waiting(A))  # T1 (EndA Green)
+Out(EndA, Request(A))
+In(Lane, Request(A))  # T17 ActiveA: latch A (waiting A = 2)
+#
+# First A vehicle enters.
+Out(Driver, Enter(A))
+In(DeviceA, Enter(A))  # T8 waitingCount 2 -> 1
+Out(DeviceA, Entered(A))
+In(EndA, Entered(A))  # T2
+Out(EndA, Entered(A))
+In(Lane, Entered(A))  # T19 ActiveA: waiting A 2 -> 1, inside 0 -> 1
+#
+# Second A vehicle enters.
+Out(Driver, Enter(A))
+In(DeviceA, Enter(A))  # T8 waitingCount 1 -> 0
+Out(DeviceA, Entered(A))
+In(EndA, Entered(A))  # T2
+Out(EndA, Entered(A))
+In(Lane, Entered(A))  # T19 ActiveA: waiting A 1 -> 0, inside 1 -> 2
+#
+# Driver B arrives while both A vehicles are inside: the hold starts.
+Out(Driver, Arrive(B))
+In(DeviceB, Arrive(B))  # T7 (device B Red, waitingCount 0 -> 1)
+Out(DeviceB, Waiting(B))
+In(EndB, Waiting(B))  # T1 (EndB Red)
+Out(EndB, Request(B))
+tB: In(Lane, Request(B))  # T18 ActiveA -> HoldingA, latch B, start OPPOSITE_REQUEST_HOLD
+#
+# The hold expires: A turns red; the red acknowledgement comes while 2 are inside.
+In(Lane, HoldExpired(A))  after 30000 of tB  # T29 HoldingA -> ClosingA; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(A))
+In(EndA, Red(A))  # T5 Green -> TurningRed
+Out(EndA, Red(A))
+In(DeviceA, Red(A))  # T12 Green -> Red
+Out(DeviceA, Red(A))  after 30000 of tB  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceA, LightSet(A, Red))
+In(EndA, LightSet(A, Red))  # T6 TurningRed -> Red
+Out(EndA, LightSet(A, Red))
+In(Lane, LightSet(A, Red))  # T23 ClosingA, inside 2 > 0: latch red acknowledgement
+#
+# First A vehicle exits at end B.
+Out(Driver, Exit(A))
+In(DeviceB, Exit(A))  # T10 (device B Red)
+Out(DeviceB, Exited(A))
+In(EndB, Exited(A))  # T2 (Exited(opposite(B)))
+Out(EndB, Exited(A))
+In(Lane, Exited(A))  # T21 ClosingA, inside 2 > 1: inside 2 -> 1
+#
+# Second A vehicle exits: the lane is empty and red was confirmed.
+Out(Driver, Exit(A))
+In(DeviceB, Exit(A))  # T10 (device B Red)
+tOut: Out(DeviceB, Exited(A))
+In(EndB, Exited(A))  # T2
+Out(EndB, Exited(A))
+tExit: In(Lane, Exited(A))  # T25 inside 1 -> 0, red acknowledged: ClosingA -> ClearanceAB, start ALL_RED_CLEARANCE
+#
+# All-red clearance ends: B's green handoff.
+tClr: In(Lane, ClearanceExpired(B))  after 5000 of tExit  # T30 ClearanceAB -> OpeningB (only B waits); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(B))
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+Out(EndB, Green(B))
+In(DeviceB, Green(B))  # T11 Red -> Green
+Out(DeviceB, Green(B))  after 5000 of tOut  within 120000 of tB  # P1: ALL_RED_CLEARANCE after the emptying exit; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T15 OpeningB -> ActiveB (no A waiting)
+#
+# B's vehicle enters.
+Out(Driver, Enter(B))
+In(DeviceB, Enter(B))  # T8 waitingCount 1 -> 0
+Out(DeviceB, Entered(B))
+In(EndB, Entered(B))  # T2
+Out(EndB, Entered(B))
+In(Lane, Entered(B))  # T19 ActiveB: waiting B 1 -> 0, inside 0 -> 1
+#
+# B's vehicle exits at end A.
+Out(Driver, Exit(B))
+In(DeviceA, Exit(B))  # T10 (device A Red)
+Out(DeviceA, Exited(B))
+In(EndA, Exited(B))  # T2 (Exited(opposite(A)))
+Out(EndA, Exited(B))
+In(Lane, Exited(B))  # T21 ActiveB, inside 1 > 0: inside 1 -> 0

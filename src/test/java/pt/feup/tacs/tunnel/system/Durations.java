@@ -6,7 +6,7 @@ import pt.feup.tacs.tunnel.launcher.Config;
 
 /**
  * Reads the durations of the feature files (TEST.md 3.3): a sum or difference of named times and
- * literal times, in real-system time.
+ * literal times (`5 s`, `500 ms`), in real-system time.
  */
 final class Durations {
 
@@ -22,37 +22,40 @@ final class Durations {
           "GREEN_RESPONSE_LIMIT", Config.GREEN_RESPONSE_LIMIT,
           "EVENT_SEPARATION", EVENT_SEPARATION);
 
+  /** A term read from the tokens, and the index of the token after it. */
+  private record Term(Duration duration, int next) {}
+
   private Durations() {}
 
   static Duration parse(String expression) {
     String[] tokens = expression.trim().split("\\s+");
-    Duration total = Duration.ZERO;
-    int sign = 1;
-    int index = 0;
+    Term first = term(tokens, 0, expression);
+    Duration total = first.duration();
+    int index = first.next();
     while (index < tokens.length) {
-      Duration term;
-      if (NAMED.containsKey(tokens[index])) {
-        term = NAMED.get(tokens[index]);
-        index++;
-      } else if (index + 1 < tokens.length && tokens[index].matches("\\d+")) {
-        term = literal(Long.parseLong(tokens[index]), tokens[index + 1], expression);
-        index += 2;
-      } else {
-        throw new IllegalArgumentException("cannot read '" + tokens[index] + "' in: " + expression);
-      }
-      total = sign > 0 ? total.plus(term) : total.minus(term);
-      if (index < tokens.length) {
-        sign = operator(tokens[index], expression);
-        index++;
-        if (index == tokens.length) {
-          throw new IllegalArgumentException("nothing after the last operator in: " + expression);
-        }
-      }
+      boolean plus = plus(tokens[index], expression);
+      Term term = term(tokens, index + 1, expression);
+      total = plus ? total.plus(term.duration()) : total.minus(term.duration());
+      index = term.next();
     }
     if (total.isNegative()) {
       throw new IllegalArgumentException("a negative wait: " + expression);
     }
     return total;
+  }
+
+  private static Term term(String[] tokens, int index, String expression) {
+    if (index >= tokens.length) {
+      throw new IllegalArgumentException("a time is missing in: " + expression);
+    }
+    if (NAMED.containsKey(tokens[index])) {
+      return new Term(NAMED.get(tokens[index]), index + 1);
+    }
+    if (index + 1 < tokens.length && tokens[index].matches("\\d+")) {
+      long amount = Long.parseLong(tokens[index]);
+      return new Term(literal(amount, tokens[index + 1], expression), index + 2);
+    }
+    throw new IllegalArgumentException("cannot read '" + tokens[index] + "' in: " + expression);
   }
 
   private static Duration literal(long amount, String unit, String expression) {
@@ -64,10 +67,10 @@ final class Durations {
     };
   }
 
-  private static int operator(String token, String expression) {
+  private static boolean plus(String token, String expression) {
     return switch (token) {
-      case "+" -> 1;
-      case "-" -> -1;
+      case "+" -> true;
+      case "-" -> false;
       default -> throw new IllegalArgumentException("expected + or - in: " + expression);
     };
   }
