@@ -191,3 +191,43 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** a pure decision function `domain.EndControllerDecision` (D4), test first: a table test of T1-T6 (forwarding checked in all four states) and of the 40 ignored (state, message) pairs; `EndController` now only runs it and sends what was decided. Behaviour changes: a light command that does not fit the state, a confirmation of no change under way and any message naming the other end are ignored, where the relay forwarded them or crashed. SPEC.md 3.3: T2 corrected from `Exited(d)` to `Exited(opposite(d))`, matching the device's T10 (an exit is reported at the destination end), and the ignored messages listed.
 - **Wrong, and how it was noticed:** the SPEC's T2 (`Exited(d)`) contradicted T10 (`Exited(opposite(d))`); found while writing the table test from the diagram. Checked before ignoring out-of-state commands that the coordinator sends `Red` only after the green acknowledgement (`Holding` is reached only through T16), so the controller never drops a command the protocol relies on.
 - **Skill used (if any):** none.
+
+### 19. System-test infrastructure and scenario inputs (S1-S4)
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** run the scenarios of TEST.md against the real system; until now the only scenario, S0, started the hello-world launcher, so no system test touched the tunnel.
+- **Context given:** SPEC.md, TEST.md 2 and 3, `ScenarioSteps`, `Launcher`, `TunnelRun`, tracecheck/README.md, the airlock skills.
+- **Prompt (summary):** implement the missing parts of the plan, test first, phase by phase.
+- **Accepted:** spec first: SPEC.md Table 4b (the event log's names and the two lines of every hop), TEST.md 3.3 (step vocabulary with named-time waits, `the light at A turns green`, `drivers A and B arrive together`, whole-log checks). Then `ScenarioSteps`/`ScenarioRun` start the system through `launcher`; `LogProperties` checks P1 and P2 over the whole log, from the devices' lines, with unit tests that break each part (`P1CheckTest`, `P2CheckTest`); `Tracecheck` runs on `python3`, `python` or `py`; each run keeps its own log and verdict. Feature files S1-S4 (inputs only). S0, `Launcher.start` and `Config(Path)` removed. Skills `derive-expected-log`, `add-scenario`, `review-state-machine` adapted from the airlock example into `.github/skills/`.
+- **Wrong, and how it was noticed:** TEST.md's S2 waited `GREEN_RESPONSE_LIMIT + EVENT_SEPARATION`; tracing the coordinator's machine showed that, with no vehicle entering, both requests stay latched and the lights alternate every 35 s, so the log would hold four handoffs and the stop would fall near an event; S2 now stops after the second green. TEST.md's S1 placed the second exit exactly at `MAX_CROSSING_TIME` after the red command, the edge of its own assumption; moved one `EVENT_SEPARATION` earlier. My first version of the test code had 25 PMD findings (too many methods and asserts, complexity, `System.out`); fixed in the code, no rule weakened. All four scenarios passed at their first run: the behaviour already existed, so entry 21 checks that they can fail.
+- **Skill used (if any):** none (the three skills were written in this task).
+
+### 20. Expected logs S1-S4 by an independent oracle
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code subagent (general-purpose), claude-opus-5-5, in a fresh context
+- **Goal:** expected logs that do not share the mistakes of the session that read the code.
+- **Context given:** only SPEC.md, TEST.md, tracecheck/README.md, the skill and the four feature files; told not to open `src/`, `target/`, `config/`, actual logs, the agent log or the git history, and to run nothing. It confirmed it read only those files.
+- **Prompt (summary):** follow `derive-expected-log`: every hop, transition ids in comments, the time bounds of TEST.md 3.3, `or`/`...` only where the specification leaves the order open; report every interpretation.
+- **Accepted:** the four files, unchanged: S1 and S4 complete with no gaps; S3 two alternatives (one per run); S2 six alternatives (A or B first, times three orders of the second request against the first green), with `...` only in the race. All matched at the first run; the ten S2 runs matched alternatives 2, 3, 5 and 6, so the race really varies.
+- **Wrong, and how it was noticed:** its report found that TEST.md's coverage column overstated S3 (T20, T22, T26 are only in unit tests; its first run empties the lane before the red command, not just before the acknowledgement) and understated S2 (it can take T18); TEST.md corrected. It also noted that tracecheck's README does not say whether a line may carry two `within` bounds, so the `MAX_HANDOFF_DELAY` bound sits on the acknowledgement line. **The students must still review these files** (assignment section 7).
+- **Skill used (if any):** derive-expected-log.
+
+### 21. Evidence that the system tests can fail
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** since every scenario passed at once, show that they detect real faults (airlock README, "prove early that your adapted setup really tests something").
+- **Context given:** `LaneCoordinatorActor`, `CoordinatorHandoff`, the scenarios.
+- **Prompt (summary):** put one bug at a time in the controller, run the system tests, revert.
+- **Accepted:** bug 1, no all-red interval (the clearance timer set to 0 ms): P1 failed in S1, in all ten S2 runs and in S3; S4, with no change of direction, still passed. Bug 2, clearance started at the red acknowledgement whatever the vehicles inside: P1 failed in exactly S1 and S3's second run, the only runs with vehicles inside at that moment. Both reverted (`git checkout`); recorded in TEST.md 3.1.
+- **Wrong, and how it was noticed:** nothing rejected.
+- **Skill used (if any):** none.
+
+### 22. Design-conformance review of the decision functions
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** TEST.md criterion 3: each decision function against its state machine, ignored messages included.
+- **Context given:** SPEC.md 3.3; `EndControllerDecision`, `EndDevice.onMessage`, `LaneCoordinator`, `CoordinatorRequests`, `CoordinatorTraffic`, `CoordinatorHandoff`.
+- **Prompt (summary):** review transition by transition; report, do not change.
+- **Accepted:** the end controller conforms (entry 18, with a table test of every transition and ignored message); the device conforms (T7-T12, `EndDeviceTest`). The coordinator conforms to T13-T30, with three findings for the students to decide: (1) `startClearance` goes to `Idle` when no one waits, a branch not in the diagram but unreachable, since `Closing` is entered only from `Holding`, which needs an opposite request; (2) a `HoldExpired` that arrives while still `Opening` is ignored, and T16 does not restart a hold already started, so the coordinator would stay `Holding` for ever: this happens only outside SPEC.md 2.4's assumption (the green acknowledged before the hold expires), but a robust design would latch the expiry; (3) an entry right after a green cannot be lost in `Opening`, since the device sends `LightSet` before `Entered` and each FIFO chain (device, end, lane) keeps that order.
+- **Wrong, and how it was noticed:** nothing changed; findings (1) and (2) left to the students.
+- **Skill used (if any):** review-state-machine.
