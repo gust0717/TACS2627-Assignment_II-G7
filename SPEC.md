@@ -423,19 +423,25 @@ stateDiagram-v2
     TurningGreen --> TurningGreen: T1 Waiting(d) / send Request(d)
     Green --> Green: T1 Waiting(d) / send Request(d)
     TurningRed --> TurningRed: T1 Waiting(d) / send Request(d)
-    Red --> Red: T2 Entered(d) or Exited(d) / forward to coordinator
-    TurningGreen --> TurningGreen: T2 Entered(d) or Exited(d) / forward to coordinator
-    Green --> Green: T2 Entered(d) or Exited(d) / forward to coordinator
-    TurningRed --> TurningRed: T2 Entered(d) or Exited(d) / forward to coordinator
+    Red --> Red: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
+    TurningGreen --> TurningGreen: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
+    Green --> Green: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
+    TurningRed --> TurningRed: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
     Red --> TurningGreen: T3 Green(d) / send to device
     TurningGreen --> Green: T4 LightSet(d, Green) / acknowledge coordinator
     Green --> TurningRed: T5 Red(d) / send to device
     TurningRed --> Red: T6 LightSet(d, Red) / acknowledge coordinator
 ```
 
-The end controller holds no lane-allocation state. It forwards sensor events
-in inbox order. It sends `LightSet` to the coordinator only after the device
-confirms the changed signal.
+The end controller holds no lane-allocation state, only its view of its own
+light. It forwards sensor events in inbox order; an exit is reported at the
+destination end, so end `d` forwards `Exited(opposite(d))`. It passes a light
+command to the device only from the state that command changes (`Green` from
+`Red`, `Red` from `Green`), and sends `LightSet` to the coordinator only when
+the device confirms the change under way. Every other message is ignored: a
+light command or confirmation that does not fit the state, and any message
+naming the other end, which a correctly wired system never sends. Its
+decisions are a pure function in `domain` (`EndControllerDecision`, D4).
 
 #### Simulated end device (A or B)
 
@@ -575,7 +581,8 @@ Command names and directions are case-insensitive. `exit A` reports that a
 vehicle travelling from A left at end B. Invalid commands are reported and
 the runner continues. `quit` or end-of-file stops the run and writes its event
 log to the configured path; actor messages still pending at stop may be
-dropped, as specified for the actor runtime. The default log is
+dropped, as specified for the actor runtime. While the run goes on, every
+event-log line is also printed as it is recorded (D18). The default log is
 `target/events.log`, and the default speed factor is 1.
 
 Figure 8 shows the main packages; Table 5 adds `application`'s subpackages.
@@ -644,3 +651,4 @@ kinds of crossing in `application.port`; thread and queue mechanics in
 | D15 | Same-direction vehicles may share a green batch. An opposite-direction request starts a fixed hold; the batch closes when the current light turns red after the hold. If both directions wait, the opposite direction is served next. | Supports throughput while giving drivers time to respond to green and preventing starvation. | J2, A1, A2, P2 |
 | D16 | Bounded response is conditional on the fixed hold, the current batch clearing and its red acknowledgement arriving within `MAX_CROSSING_TIME`, the all-red interval, and the new green acknowledgement within `MAX_HANDOFF_DELAY`. Actor/device crashes and unresponsive hardware are excluded from P2. | A response bound cannot be promised when a car or actuator never progresses. | P2, E1 |
 | D17 | `Main` offers line-based `arrive`, `enter`, `exit`, `help` and `quit` commands, using the default configuration; invalid input is reported without ending the run, and EOF stops it. | Lets a user exercise the simulated system without exposing actors or adapters. | J1, J2 |
+| D18 | The event log can stream each line, as it is recorded, to a thread-safe consumer given by `launcher`; `Main` prints them while the run goes on, and the file is still written whole after `stop()`. | A user at the command line sees the lights change live, not only after `quit`. | D7, D17 |

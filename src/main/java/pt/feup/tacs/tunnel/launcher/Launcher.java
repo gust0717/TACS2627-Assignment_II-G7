@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Consumer;
 import pt.feup.tacs.tunnel.adapters.EndDevice;
 import pt.feup.tacs.tunnel.adapters.EventLog;
 import pt.feup.tacs.tunnel.application.EndController;
@@ -50,7 +51,20 @@ public final class Launcher {
 
   /** Starts all tunnel actors and returns the driver's input handles. */
   public static TunnelRun startSystem(Config config) {
-    EventLog events = new EventLog(config.speedFactor());
+    return startSystem(config, event -> {});
+  }
+
+  /**
+   * Starts all tunnel actors, streaming each logged event to {@code liveOutput} as it happens.
+   *
+   * @param config the configuration to start with
+   * @param liveOutput receives every event line; called from several threads, so it must be
+   *     thread-safe
+   * @return the driver's input handles
+   */
+  // Implements: D18
+  public static TunnelRun startSystem(Config config, Consumer<String> liveOutput) {
+    EventLog events = new EventLog(config.speedFactor(), liveOutput);
     ActorSystem actors = new ActorSystem(ActorSystemConfig.DEFAULT, events);
 
     ActorRef<LaneCoordinator.Message> lane = actors.ref(LANE);

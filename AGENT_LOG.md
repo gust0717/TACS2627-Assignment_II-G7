@@ -171,3 +171,23 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** `Main` starts the actor system and accepts `arrive`, `enter`, `exit`, `help`, and `quit`; invalid input is reported and EOF shuts down cleanly. The default configuration writes `target/events.log`. Added focused scripted-input tests and documented the command grammar and shutdown behavior in SPEC.md, TEST.md, and README.md.
 - **Wrong, and how it was noticed:** `Main` previously only wrote the hello log; the command-line entry point now starts `Launcher.startSystem` instead. Review also highlighted that actor messages may still be pending at stop, so shutdown behavior is documented and the full event log is only written when the run stops.
 - **Skill used (if any):** none.
+
+### 17. Build back to green: live event output (D18)
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** make `./mvnw verify` pass again on `main`, which failed in `MainTest.printsLiveSignalEventsBeforeStopping`.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md; the failing build output; `Launcher`, `Main`, `EventLog`.
+- **Prompt (summary):** evaluate the state of `main`, plan what is missing, then implement it phase by phase.
+- **Accepted:** the event log already accepted a live consumer, but `Launcher.startSystem` never passed one and `Main` never printed; added `Launcher.startSystem(Config, Consumer<String>)` and `Main` passes its output. `EventLog` and `MainTest` cited a D18 that SPEC.md did not have: added D18 (live output) to Table 6 and to the command-line runner section, spec first; `MainTest` now cites D17 and D18 instead of D16 (bounded response). README: JDK 21 required (on JDK 25 JaCoCo fails with "Unsupported class file major version 69"), Windows notes, and the console now shows events live.
+- **Wrong, and how it was noticed:** the first evaluation blamed the failing test on the environment (JDK 25 breaking JaCoCo); rerunning with JDK 21 failed the same way, which showed the feature was simply not wired. The first plan also claimed transitions T2-T6, T8-T11, T20, T21, T25 and T29 had no test; a closer look found they are cited through ranges (`Verifies: T17-T30`), though T1-T12 were checked only by a smoke test.
+- **Skill used (if any):** none.
+
+### 18. End controller as a state machine (T1-T6)
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** make the end controller's code conform to its state machine in SPEC.md 3.3.
+- **Context given:** SPEC.md 3.3, the `LaneCoordinator` decision function as the model to follow, `EndController`, `EndControllerMessage`, `DeviceMessage`.
+- **Prompt (summary):** the SPEC gives the controller four states (Red, TurningGreen, Green, TurningRed), but the code was a stateless relay; we chose to give the code its state rather than simplify the SPEC.
+- **Accepted:** a pure decision function `domain.EndControllerDecision` (D4), test first: a table test of T1-T6 and of every ignored (state, message) pair, 108 cases; `EndController` now only runs it and sends what was decided. Behaviour changes: a light command that does not fit the state, a confirmation of no change under way and any message naming the other end are ignored, where the relay forwarded them or crashed. SPEC.md 3.3: T2 corrected from `Exited(d)` to `Exited(opposite(d))`, matching the device's T10 (an exit is reported at the destination end), and the ignored messages listed.
+- **Wrong, and how it was noticed:** the SPEC's T2 (`Exited(d)`) contradicted T10 (`Exited(opposite(d))`); found while writing the table test from the diagram. Checked before ignoring out-of-state commands that the coordinator sends `Red` only after the green acknowledgement (`Holding` is reached only through T16), so the controller never drops a command the protocol relies on.
+- **Skill used (if any):** none.
