@@ -16,6 +16,7 @@ One entry per significant task. Each student records at least two agent changes 
 ## Entries
 
 ### 1. Repository skeleton
+- **Date / author:** 2026-11-12, Gustavo Oliveira
 - **Tool and model:** Claude Code, claude-sonnet-5-5
 - **Goal:** create the initial structure (SPEC, TEST, AGENTS, README, logs), following the airlock worked example.
 - **Context given:** the assignment PDF, the kickoff slides, the airlock repository.
