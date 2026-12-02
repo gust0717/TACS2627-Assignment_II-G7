@@ -120,3 +120,53 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** one job with three fail-fast stages; a run on ready pull requests into any branch, on `main` and by hand (a manual run never releases); a release per merge to `main`, with the jar and the coverage report; a ruleset on `main`, to be set by the repository owner; the workflow run locally with act before the pull request; a `skipUnitTests` property, used only by CI, so that no test runs twice. `-T1C` rejected (one module, no gain).
 - **Wrong, and how it was noticed:** TODO (students).
 - **Skill used (if any):** superpowers:brainstorming, superpowers:writing-plans, superpowers:subagent-driven-development.
+
+### 12. Tunnel behavior specification
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** complete the tunnel behavior contract in SPEC.md and TEST.md before controller implementation.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, README.md, the assignment PDF, and the existing scenario/tracecheck conventions.
+- **Prompt (summary):** after finding the tunnel behavior and scenarios were TODO, the user chose specification-first and deferred code until a test-first pull request; clarify traffic flow, hold and clearance timings.
+- **Accepted:** red/green lights; a 30 s hold after an opposite-direction request; wait for the lane to empty and the old red to be acknowledged; a 5 s all-red clearance; 60 s batch-clear bound, 25 s signal-handoff bound and 120 s total green-response bound. Updated SPEC.md and TEST.md only; code and scenarios remain for the test-first implementation.
+- **Wrong, and how it was noticed:** an initial draft allowed immediate direction switching and could alternate green without giving a waiting direction time to start; identified while tracing the state machine, then clarified with the user and added the hold and all-red interval. The shell initially selected Java 8, so Spotless could not load; rerunning with the installed JDK 21.0.12 passed `spotless:apply` and `verify`. No independent review was run.
+- **Skill used (if any):** none.
+
+### 13. First lane-coordinator transition
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** begin the domain implementation with the first request transition.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing JDK actor runtime.
+- **Prompt (summary):** start implementing the tunnel controller incrementally, using test-driven development without writing the full test suite now.
+- **Accepted:** added a focused T13 test first, then implemented the pure domain transition from an initial request to `Opening(direction)` plus `Green(direction)`. Both directions and the event-log message forms are checked. The coordinator actor and remaining transitions are not implemented yet.
+- **Wrong, and how it was noticed:** the first full verification found PMD violations in the new test's assertion style; split the checks and added assertion messages without weakening rules. `./mvnw spotless:apply` and `./mvnw verify` then passed under JDK 21.0.12.
+- **Skill used (if any):** java-lsp-tools.
+
+### 14. Opening and green-acknowledgement transitions
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** continue the coordinator's pure domain decisions through T16.
+- **Context given:** SPEC.md 3.3 and TEST.md 3.1; the existing T13 implementation.
+- **Prompt (summary):** continue implementation in small TDD increments, surface any uncertain decisions, and report completed and remaining work.
+- **Accepted:** added focused failing tests, then implemented T14 request counting during `Opening`, one `StartHold(activeDirection)` action for the first opposite request only, and T15/T16 selection of `Active` or `Holding` when green is acknowledged. Updated T13's result to include immutable waiting counts and action lists; covered both directions and repeated requests. No actor, timers, ports, launcher wiring, or scenarios were added.
+- **Wrong, and how it was noticed:** verification first flagged repeated `"direction"` literals under PMD; replaced them with one named constant. `./mvnw spotless:apply` and `./mvnw verify` passed under JDK 21.0.12, including architecture and coverage gates.
+- **Skill used (if any):** none.
+
+### 15. Coordinator completion and tunnel runtime
+- **Date / author:** 2026-12-02, Copilot.
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** implement coordinator transitions T17-T30 and wire the tunnel's actors, simulated devices, event log, and launcher.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing coordinator and actor runtime.
+- **Prompt (summary):** continue the system implementation in small increments, keep decisions documented, and report completed and missing work.
+- **Accepted:** completed the remaining coordinator state and message handling, including queueing, entry/exit accounting, red confirmation, clearance, and next-direction selection. Added the end controller and coordinator actors, simulated devices, message/event ports, speed-scaled configuration, event-log adapter, `Launcher.startSystem`, and the driver-facing `TunnelRun`. Clarified the T16 fresh-hold rule and request selection during clearance in SPEC.md. Added focused transition, device, log, shutdown, and system handoff tests; `./mvnw verify` passes with the existing 90% line and branch gates.
+- **Wrong, and how it was noticed:** the first handoff smoke test assumed A's asynchronous arrival would be processed first; the observed trace showed B could win the initial race. The test now accepts either first direction and checks the invariant that it turns red before the queued opposite turns green. PMD and JaCoCo also found issues during integration; fixed the implementation/tests without weakening checks or editing expected logs.
+- **Skill used (if any):** java-lsp-tools.
+
+### 16. Interactive command-line runner
+- **Date / author:** 2026-12-02, Copilot.
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** expose the simulated tunnel to a user through the command line.
+- **Context given:** SPEC.md, TEST.md, and the launcher/runtime implementation.
+- **Prompt (summary):** create an interactive command-line runner; the user chose line-based commands and the existing default configuration.
+- **Accepted:** `Main` starts the actor system and accepts `arrive`, `enter`, `exit`, `help`, and `quit`; invalid input is reported and EOF shuts down cleanly. The default configuration writes `target/events.log`. Added focused scripted-input tests and documented the command grammar and shutdown behavior in SPEC.md, TEST.md, and README.md.
+- **Wrong, and how it was noticed:** `Main` previously only wrote the hello log; the command-line entry point now starts `Launcher.startSystem` instead. Review also highlighted that actor messages may still be pending at stop, so shutdown behavior is documented and the full event log is only written when the run stops.
+- **Skill used (if any):** none.
