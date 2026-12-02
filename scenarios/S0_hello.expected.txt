@@ -1,2 +1,0 @@
-# Draft for the students' review (scaffold).
-Out(Launcher, Hello)

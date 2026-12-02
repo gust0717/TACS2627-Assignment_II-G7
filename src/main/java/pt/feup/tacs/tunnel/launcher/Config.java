@@ -27,10 +27,6 @@ public record Config(Path eventLog, int speedFactor) {
     }
   }
 
-  public Config(Path eventLog) {
-    this(eventLog, 1);
-  }
-
   /** Returns the configuration used when the application is run from the command line. */
   public static Config defaults() {
     return new Config(Path.of("target", "events.log"), 1);

@@ -188,6 +188,33 @@ the log scales elapsed time back. `launcher` writes the complete log after
 tracecheck form `In(actor, message)  # N ms`, `Out(actor, message)  # N ms`,
 or `Crash(actor, problem)  # N ms`.
 
+#### Table 4b. Event-log names and lines
+
+| Name in the log | Component | Logs |
+|---|---|---|
+| `Driver` | the test driver, or the command-line user, through `launcher`'s ports | `Out` of each input: `Arrive(d)` and `Enter(d)` to device `d`; `Exit(d)` to the device at the destination end, `opposite(d)` |
+| `DeviceA`, `DeviceB` | the simulated end devices | `In` of each input and light command; `Out` of each sensor event and acknowledgement it sends; `Out(DeviceX, Green(X))` or `Out(DeviceX, Red(X))` immediately before its light changes, then `Out(DeviceX, LightSet(X, Green))` or `LightSet(X, Red)` |
+| `EndA`, `EndB` | the end controllers | `In` of each message; `Out` of each message it sends, a light command to the device printed `Green(X)` or `Red(X)` |
+| `Lane` | the lane coordinator | `In` of each message, timer expiries included (`HoldExpired(X)`, `ClearanceExpired(X)`); `Out` of each light command it sends |
+
+Every hop between two components is therefore two lines, the sender's `Out`
+then, later, the receiver's `In`. Starting a timer is not a message and is not
+logged; an ignored message has its `In` line and nothing after it. For
+example, a driver arriving at end A, at an idle tunnel, gives:
+
+```text
+Out(Driver, Arrive(A))
+In(DeviceA, Arrive(A))
+Out(DeviceA, Waiting(A))
+In(EndA, Waiting(A))
+Out(EndA, Request(A))
+In(Lane, Request(A))
+Out(Lane, Green(A))
+```
+
+Lines of components that run at the same time may interleave in any order; a
+chain of hops caused by one input is in causal order.
+
 #### 3.1.1 Actor runtime
 
 Every active object is built on the actor runtime in `application.actor` (D3):
