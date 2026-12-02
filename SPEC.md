@@ -584,6 +584,23 @@ batch goes next. A direction remains selected when it is the only one waiting.
 If both wait, the opposite direction is served after the current batch. A
 crashed actor stops the run instead of attempting recovery.
 
+When the all-red clearance starts, a direction always waits: `Closing(d)` is
+entered only from `Holding(d)`, which needs a request from `opposite(d)`, and
+that direction cannot enter while the light is not its own. So the coordinator
+never returns to `Idle` after its first request, and the decision function has
+no branch for a clearance with no one waiting.
+
+**Limitation: a hold that expires before the green is acknowledged.** The hold
+timer starts at the first opposing request, possibly while `Opening(d)`. If its
+`HoldExpired(d)` arrived before `LightSet(d, Green)`, it would be ignored there
+(no transition), and T16 would not start the hold again, since it was already
+started: the coordinator would stay in `Holding(d)` and the opposite direction
+would wait for ever. This cannot happen under the assumption of section 2.4
+that a green command in flight is acknowledged before `OPPOSITE_REQUEST_HOLD`
+expires (`MAX_HANDOFF_DELAY` < `OPPOSITE_REQUEST_HOLD`); a design that did not
+rely on it would latch the expiry in `Opening(d)` and close as soon as the
+green is acknowledged.
+
 ### 3.4 Implementation modules and dependencies
 
 Each module is a Java package under `pt.feup.tacs.tunnel`, named here by its

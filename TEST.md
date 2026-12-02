@@ -19,7 +19,9 @@ tunnel.
 
 **Limitations.** The system tests use simulated devices and drivers; they
 cannot establish real sensor or actuator reliability. Bounded response is
-verified only under the assumptions in SPEC.md 2.4. Actor crashes are covered
+verified only under the assumptions in SPEC.md 2.4; in particular, no scenario
+acknowledges a green after its hold has expired, which would leave the
+coordinator waiting for ever (SPEC.md 3.3, limitation). Actor crashes are covered
 by the actor-runtime unit tests and cause every system scenario to fail if a
 `Crash` line appears.
 

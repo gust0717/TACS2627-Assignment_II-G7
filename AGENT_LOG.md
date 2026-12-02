@@ -231,3 +231,13 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** the end controller conforms (entry 18, with a table test of every transition and ignored message); the device conforms (T7-T12, `EndDeviceTest`). The coordinator conforms to T13-T30, with three findings for the students to decide: (1) `startClearance` goes to `Idle` when no one waits, a branch not in the diagram but unreachable, since `Closing` is entered only from `Holding`, which needs an opposite request; (2) a `HoldExpired` that arrives while still `Opening` is ignored, and T16 does not restart a hold already started, so the coordinator would stay `Holding` for ever: this happens only outside SPEC.md 2.4's assumption (the green acknowledged before the hold expires), but a robust design would latch the expiry; (3) an entry right after a green cannot be lost in `Opening`, since the device sends `LightSet` before `Entered` and each FIFO chain (device, end, lane) keeps that order.
 - **Wrong, and how it was noticed:** nothing changed; findings (1) and (2) left to the students.
 - **Skill used (if any):** review-state-machine.
+
+### 23. Coordinator review findings: dead branch removed, lost hold documented
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** act on findings (1) and (2) of entry 22.
+- **Context given:** entry 22; SPEC.md 3.3; `CoordinatorHandoff`, `LaneCoordinatorHandoffEdgeCasesTest`.
+- **Prompt (summary):** the agent proposed documenting (2) and removing or guarding (1); we chose to document (2) and remove the dead code of (1).
+- **Accepted:** (1) the `Closing -> Idle` branch of `startClearance` (no direction waiting) removed, with its unit-test case; SPEC.md 3.3 now states the invariant that makes it unreachable (`Closing` is entered only from `Holding`, which needs an opposite request) and a comment in `nextDirection` cites it. (2) SPEC.md 3.3 documents the limitation of a `HoldExpired` that arrives before the green acknowledgement, and the SPEC.md 2.4 assumption that excludes it; TEST.md's limitations cite it. `./mvnw verify` passes: 195 unit tests, 14 scenario runs, static checks and coverage.
+- **Wrong, and how it was noticed:** nothing rejected. We preferred removing the branch to an exception guarding the invariant, as the invariant follows from the machine itself and is now written in the SPEC.
+- **Skill used (if any):** review-state-machine (entry 22).

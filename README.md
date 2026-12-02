@@ -99,7 +99,9 @@ Specify (SPEC, TEST) → Generate (one scenario at a time, test first) → Verif
 
 ## Team
 
-TODO: members and roles.
+- Bruno Alves: developer
+- Gustavo Oliveira: developer
+- Nathália Couto: developer
 
 ## License
 
