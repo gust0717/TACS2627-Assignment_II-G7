@@ -32,6 +32,16 @@ An embedded controller built from behavioural models (state machines, sequence d
 
 Needs JDK 21 or later and python3 3.8 or later (for tracecheck). The Maven wrapper downloads Maven 3.9.9. The command runs, in order:
 
+Maven runs on the JDK selected by `JAVA_HOME` (or `PATH` when `JAVA_HOME` is
+unset). Check `./mvnw -version` and make sure it reports Java 21 or later.
+On macOS, select an installed JDK 21 with:
+
+```
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+export PATH="$JAVA_HOME/bin:$PATH"
+./mvnw -version
+```
+
 - compile with Java 21, every warning an error;
 - unit and architecture tests (JUnit 5, ArchUnit) in Surefire;
 - system tests in Failsafe: each `scenarios/*.feature` runs through Cucumber, and tracecheck compares the log with its `*.expected.txt`;
@@ -39,6 +49,31 @@ Needs JDK 21 or later and python3 3.8 or later (for tracecheck). The Maven wrapp
 - Checkstyle and PMD: lint rules from `config/`;
 - SpotBugs: bug patterns;
 - JaCoCo: at least 90% line and branch coverage over unit and system tests.
+
+## Interactive simulation
+
+After building, start the interactive runner with:
+
+```
+java -cp target/classes pt.feup.tacs.tunnel.launcher.Main
+```
+
+It uses the defaults: speed factor 1 and `target/events.log`. Enter one command
+per line:
+
+```
+arrive A
+enter A
+exit A
+help
+quit
+```
+
+Directions may be `A` or `B` in either case. `exit A` means the vehicle
+travelling from A has left at end B. Invalid commands are reported without
+ending the session. `quit` or end-of-file stops the simulation and writes the
+event log; inputs sent immediately before stopping may not yet have been
+processed. The log is written at shutdown, not streamed to the console.
 
 ## Continuous integration
 

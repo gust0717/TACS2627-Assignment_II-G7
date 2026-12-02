@@ -48,7 +48,9 @@ Three kinds of tests. One command, `./mvnw verify`, runs them, the static checks
 
 Each domain decision function has a table-driven unit test for every transition
 and ignored event in SPEC.md 3.3, including T20, T26 and T28 with directly
-supplied messages. The event-log adapter is tested for delivery, output,
+supplied messages. T16 covers both an opposite request received during
+opening and an already-queued opposite direction whose fresh hold begins at
+the green acknowledgement. The event-log adapter is tested for delivery, output,
 crash, elapsed-time scaling and thread-safe recording. The actor runtime is
 tested as a library (SPEC.md D9), with small test actors on real threads and
 no tunnel type: each guarantee of SPEC.md section 3.1.1 has a test. The tests
@@ -57,6 +59,9 @@ test for each part: every delivery reported, an expired timer's included, on
 the actor's thread, before `onMessage`; a crash reported before the run stops;
 an exception from the observer counted as a crash. A thread may be late by up
 to `SLACK` (500 ms, tracecheck's default slack), never early.
+
+Launcher tests feed scripted input to `Main` and verify command dispatch,
+invalid-input handling, and shutdown/log writing on `quit` or end-of-file.
 
 Coverage gate: JaCoCo, with one report for unit and system tests; the build fails below 90% line or 90% branch coverage over the whole project. When coverage falls, add a test; never lower the thresholds or exclude code.
 

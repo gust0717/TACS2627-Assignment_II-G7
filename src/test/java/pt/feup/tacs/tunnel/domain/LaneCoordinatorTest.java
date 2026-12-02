@@ -78,7 +78,7 @@ class LaneCoordinatorTest {
 
     assertEquals(
         new LaneCoordinator.Decision(
-            new LaneCoordinator.Active(LaneCoordinator.Direction.A, 1, 0), List.of()),
+            new LaneCoordinator.Active(LaneCoordinator.Direction.A, 1, 0, 0), List.of()),
         LaneCoordinator.onGreenConfirmed(opening),
         "green acknowledgement activates the requested direction when no opposite request waits");
   }
@@ -90,7 +90,7 @@ class LaneCoordinatorTest {
 
     assertEquals(
         new LaneCoordinator.Decision(
-            new LaneCoordinator.Holding(LaneCoordinator.Direction.A, 1, 1), List.of()),
+            new LaneCoordinator.Holding(LaneCoordinator.Direction.A, 1, 1, 0), List.of()),
         LaneCoordinator.onGreenConfirmed(opening),
         "green acknowledgement preserves the running hold when the opposite direction waits");
   }
@@ -102,7 +102,7 @@ class LaneCoordinatorTest {
 
     assertEquals(
         new LaneCoordinator.Decision(
-            new LaneCoordinator.Active(LaneCoordinator.Direction.B, 0, 1), List.of()),
+            new LaneCoordinator.Active(LaneCoordinator.Direction.B, 0, 1, 0), List.of()),
         LaneCoordinator.onGreenConfirmed(opening),
         "green acknowledgement activates B when A is not waiting");
   }

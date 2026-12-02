@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 // Verifies: D11
@@ -89,6 +91,45 @@ class ActorSystemTest {
         List.of(true, false),
         List.of(tookMs <= Runs.SLACK.toMillis(), anyAlive),
         "stopped within SLACK (" + tookMs + " ms), no actor thread left");
+  }
+
+  @Test
+  void stopRestoresTheCallerInterruptFlag() throws InterruptedException {
+    CountDownLatch entered = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    CountDownLatch finished = new CountDownLatch(1);
+    Actor<String> blocked =
+        new Actor<>() {
+          @Override
+          protected void onMessage(String message) {
+            entered.countDown();
+            try {
+              release.await();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            } finally {
+              finished.countDown();
+            }
+          }
+        };
+    system.spawn(A, blocked).tell("hold");
+    if (!entered.await(Runs.SLACK.toMillis(), TimeUnit.MILLISECONDS)) {
+      throw new AssertionError("actor did not start");
+    }
+    Thread.currentThread().interrupt();
+    boolean interrupted;
+    try {
+      system.stop();
+      interrupted = Thread.currentThread().isInterrupted();
+    } finally {
+      Thread.interrupted();
+      release.countDown();
+    }
+    boolean actorFinished = finished.await(Runs.SLACK.toMillis(), TimeUnit.MILLISECONDS);
+    assertEquals(
+        List.of(true, true),
+        List.of(interrupted, actorFinished),
+        "stop restores caller interruption and the actor finishes");
   }
 
   @Test

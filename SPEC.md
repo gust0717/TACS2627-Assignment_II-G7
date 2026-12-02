@@ -470,8 +470,8 @@ stateDiagram-v2
     OpeningB --> OpeningB: T14 Request(A or B) / latch; on A, start OPPOSITE_REQUEST_HOLD
     OpeningA --> ActiveA: T15 LightSet(A, Green), no B waiting
     OpeningB --> ActiveB: T15 LightSet(B, Green), no A waiting
-    OpeningA --> HoldingA: T16 LightSet(A, Green), B waiting
-    OpeningB --> HoldingB: T16 LightSet(B, Green), A waiting
+    OpeningA --> HoldingA: T16 LightSet(A, Green), B waiting / if hold not started, start OPPOSITE_REQUEST_HOLD
+    OpeningB --> HoldingB: T16 LightSet(B, Green), A waiting / if hold not started, start OPPOSITE_REQUEST_HOLD
     ActiveA --> ActiveA: T17 Request(A) / latch A
     ActiveB --> ActiveB: T17 Request(B) / latch B
     ActiveA --> HoldingA: T18 Request(B) / latch B, start OPPOSITE_REQUEST_HOLD
@@ -539,13 +539,17 @@ ignored. An opposing request during `Opening(d)` or `Active(d)` starts the
 hold timer once; subsequent requests do not restart it. The hold timer starts
 at the first opposing request, so a green acknowledgement in `Opening(d)`
 must arrive before `OPPOSITE_REQUEST_HOLD` expires; `MAX_HANDOFF_DELAY` is
-shorter than that hold. At `HoldExpired(d)`, the coordinator commands red and
-enters `Closing(d)`. It remembers the red acknowledgement and in-tunnel count
+shorter than that hold. If the opposite direction was already queued before a
+new green handoff began, T16 starts a fresh hold when that green is
+acknowledged. At `HoldExpired(d)`, the coordinator commands red and enters
+`Closing(d)`. It remembers the red acknowledgement and in-tunnel count
 independently; whichever arrives last starts the all-red timer. Only
-`ClearanceExpired` starts the next green handoff. A direction remains
-selected when it is the only one waiting. If both wait, the opposite
-direction is served after the current batch. A crashed actor stops the run
-instead of attempting recovery.
+`ClearanceExpired` starts the next green handoff. Requests received during
+clearance are latched and the next direction is recalculated from the current
+waiting counts: if both directions wait, the direction opposite the completed
+batch goes next. A direction remains selected when it is the only one waiting.
+If both wait, the opposite direction is served after the current batch. A
+crashed actor stops the run instead of attempting recovery.
 
 ### 3.4 Implementation modules and dependencies
 
@@ -562,6 +566,17 @@ an active object is reached by a port that `launcher` makes from its address in
 the actor runtime (D9), and it never knows what is behind the ports it sends
 into (D2). The bound belongs to what carries the messages, so a send may wait
 while the channel is full.
+
+#### Interactive command-line runner
+
+`Main` starts the simulated system with `Config.defaults()` and accepts one
+command per line: `arrive A|B`, `enter A|B`, `exit A|B`, `help`, or `quit`.
+Command names and directions are case-insensitive. `exit A` reports that a
+vehicle travelling from A left at end B. Invalid commands are reported and
+the runner continues. `quit` or end-of-file stops the run and writes its event
+log to the configured path; actor messages still pending at stop may be
+dropped, as specified for the actor runtime. The default log is
+`target/events.log`, and the default speed factor is 1.
 
 Figure 8 shows the main packages; Table 5 adds `application`'s subpackages.
 Any dependency not allowed there is forbidden, and a test checks it (D5).
@@ -628,3 +643,4 @@ kinds of crossing in `application.port`; thread and queue mechanics in
 | D14 | The lane coordinator owns per-direction waiting counts and lane occupancy; after `OPPOSITE_REQUEST_HOLD`, it turns the current light red, waits for an empty lane and confirmed red, then holds both lights red for `ALL_RED_CLEARANCE` before granting green to the other end. | One owner serializes allocation; the red acknowledgement, empty-lane condition and all-red interval prevent overlapping greens and unsafe direction changes. | P1, P2 |
 | D15 | Same-direction vehicles may share a green batch. An opposite-direction request starts a fixed hold; the batch closes when the current light turns red after the hold. If both directions wait, the opposite direction is served next. | Supports throughput while giving drivers time to respond to green and preventing starvation. | J2, A1, A2, P2 |
 | D16 | Bounded response is conditional on the fixed hold, the current batch clearing and its red acknowledgement arriving within `MAX_CROSSING_TIME`, the all-red interval, and the new green acknowledgement within `MAX_HANDOFF_DELAY`. Actor/device crashes and unresponsive hardware are excluded from P2. | A response bound cannot be promised when a car or actuator never progresses. | P2, E1 |
+| D17 | `Main` offers line-based `arrive`, `enter`, `exit`, `help` and `quit` commands, using the default configuration; invalid input is reported without ending the run, and EOF stops it. | Lets a user exercise the simulated system without exposing actors or adapters. | J1, J2 |
