@@ -5,10 +5,11 @@ import pt.feup.tacs.tunnel.application.actor.Actor;
 import pt.feup.tacs.tunnel.application.port.EventRecorder;
 import pt.feup.tacs.tunnel.application.port.MessagePort;
 import pt.feup.tacs.tunnel.domain.DeviceMessage;
+import pt.feup.tacs.tunnel.domain.EndControllerDecision;
 import pt.feup.tacs.tunnel.domain.EndControllerMessage;
 import pt.feup.tacs.tunnel.domain.LaneCoordinator;
 
-/** Relays one end's sensor events, light commands, and acknowledgements. */
+/** Runs one end's decisions (SPEC.md 3.3) on its own thread and sends what was decided. */
 // Implements: T1-T6
 public final class EndController extends Actor<EndControllerMessage> {
 
@@ -16,6 +17,7 @@ public final class EndController extends Actor<EndControllerMessage> {
   private final MessagePort<LaneCoordinator.Message> lane;
   private final MessagePort<DeviceMessage> device;
   private final EventRecorder events;
+  private EndControllerDecision.State state = EndControllerDecision.State.RED;
 
   public EndController(
       LaneCoordinator.Direction direction,
@@ -30,67 +32,28 @@ public final class EndController extends Actor<EndControllerMessage> {
 
   @Override
   protected void onMessage(EndControllerMessage message) {
-    switch (message) {
-      case EndControllerMessage.Waiting waiting -> forwardWaiting(waiting);
-      case EndControllerMessage.Entered entered -> forwardEntered(entered);
-      case EndControllerMessage.Exited exited -> forwardExited(exited);
-      case EndControllerMessage.Green green -> commandGreen(green);
-      case EndControllerMessage.Red red -> commandRed(red);
-      case EndControllerMessage.LightSet lightSet -> forwardLightSet(lightSet);
+    EndControllerDecision.Decision decision =
+        EndControllerDecision.decide(direction, state, message);
+    state = decision.state();
+    for (EndControllerDecision.Action action : decision.actions()) {
+      perform(action);
     }
   }
 
-  private void forwardWaiting(EndControllerMessage.Waiting waiting) {
-    requireDirection(waiting.direction());
-    LaneCoordinator.Request request = new LaneCoordinator.Request(direction);
-    events.out(actorName(), request);
-    lane.send(request);
-  }
-
-  private void forwardEntered(EndControllerMessage.Entered entered) {
-    requireDirection(entered.direction());
-    LaneCoordinator.Entered laneEvent = new LaneCoordinator.Entered(direction);
-    events.out(actorName(), laneEvent);
-    lane.send(laneEvent);
-  }
-
-  private void forwardExited(EndControllerMessage.Exited exited) {
-    LaneCoordinator.Exited laneEvent = new LaneCoordinator.Exited(exited.direction());
-    events.out(actorName(), laneEvent);
-    lane.send(laneEvent);
-  }
-
-  private void commandGreen(EndControllerMessage.Green green) {
-    requireDirection(green.direction());
-    DeviceMessage.SetSignal command =
-        new DeviceMessage.SetSignal(direction, LaneCoordinator.Signal.GREEN);
-    events.out(actorName(), command);
-    device.send(command);
-  }
-
-  private void commandRed(EndControllerMessage.Red red) {
-    requireDirection(red.direction());
-    DeviceMessage.SetSignal command =
-        new DeviceMessage.SetSignal(direction, LaneCoordinator.Signal.RED);
-    events.out(actorName(), command);
-    device.send(command);
-  }
-
-  private void forwardLightSet(EndControllerMessage.LightSet lightSet) {
-    requireDirection(lightSet.direction());
-    LaneCoordinator.LightSet laneEvent = new LaneCoordinator.LightSet(direction, lightSet.signal());
-    events.out(actorName(), laneEvent);
-    lane.send(laneEvent);
+  private void perform(EndControllerDecision.Action action) {
+    switch (action) {
+      case EndControllerDecision.ToLane toLane -> {
+        events.out(actorName(), toLane.message());
+        lane.send(toLane.message());
+      }
+      case EndControllerDecision.ToDevice toDevice -> {
+        events.out(actorName(), toDevice.message());
+        device.send(toDevice.message());
+      }
+    }
   }
 
   private String actorName() {
     return "End" + direction;
-  }
-
-  private void requireDirection(LaneCoordinator.Direction messageDirection) {
-    if (messageDirection != direction) {
-      throw new IllegalArgumentException(
-          "message for " + messageDirection + " sent to End" + direction);
-    }
   }
 }

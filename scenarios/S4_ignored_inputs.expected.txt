@@ -1,0 +1,17 @@
+# S4 Inputs that must be ignored (TEST.md section 2). Checks P1 (T9, T27).
+# Derived from SPEC.md (Table 4, Table 4b, section 3.3) and TEST.md only,
+# without reading the implementation or any actual log.
+# Both lights start red (TEST.md 3.2); inputs are EVENT_SEPARATION apart.
+#
+# An entry at A while A is red: the device ignores it (no Entered(A) is sent).
+Out(Driver, Enter(A))
+In(DeviceA, Enter(A))  # T9 (device A Red): ignored
+#
+# An exit from A with no vehicle inside: reported by device B and forwarded,
+# but the coordinator ignores it (no light command follows).
+Out(Driver, Exit(A))
+In(DeviceB, Exit(A))  # T10 (device B Red)
+Out(DeviceB, Exited(A))
+In(EndB, Exited(A))  # T2 (EndB Red)
+Out(EndB, Exited(A))
+In(Lane, Exited(A))  # T27 Idle, inside == 0: ignored

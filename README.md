@@ -33,7 +33,9 @@ An embedded controller built from behavioural models (state machines, sequence d
 Needs JDK 21 or later and python3 3.8 or later (for tracecheck). The Maven wrapper downloads Maven 3.9.9. The command runs, in order:
 
 Maven runs on the JDK selected by `JAVA_HOME` (or `PATH` when `JAVA_HOME` is
-unset). Check `./mvnw -version` and make sure it reports Java 21 or later.
+unset). Check `./mvnw -version` and make sure it reports Java 21. A newer JDK
+compiles the code, but on JDK 25 the JaCoCo agent cannot instrument the JDK's
+own classes ("Unsupported class file major version 69") and the run fails.
 On macOS, select an installed JDK 21 with:
 
 ```
@@ -41,6 +43,11 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 export PATH="$JAVA_HOME/bin:$PATH"
 ./mvnw -version
 ```
+
+On Windows (Git Bash), point `JAVA_HOME` at the JDK 21 folder, for example
+`export JAVA_HOME="$HOME/.jdks/corretto-21.0.3"`. tracecheck is started as
+`python3`, falling back to `python` and then `py` where `python3` is missing
+or is the Microsoft Store alias.
 
 - compile with Java 21, every warning an error;
 - unit and architecture tests (JUnit 5, ArchUnit) in Surefire;
@@ -73,7 +80,8 @@ Directions may be `A` or `B` in either case. `exit A` means the vehicle
 travelling from A has left at end B. Invalid commands are reported without
 ending the session. `quit` or end-of-file stops the simulation and writes the
 event log; inputs sent immediately before stopping may not yet have been
-processed. The log is written at shutdown, not streamed to the console.
+processed. Every event-log line is also printed as it happens (SPEC.md D18),
+so the lights can be watched changing; the file is written whole at shutdown.
 
 ## Continuous integration
 
@@ -91,7 +99,9 @@ Specify (SPEC, TEST) → Generate (one scenario at a time, test first) → Verif
 
 ## Team
 
-TODO: members and roles.
+- Bruno Alves: developer
+- Gustavo Oliveira: developer
+- Nathália Couto: developer
 
 ## License
 

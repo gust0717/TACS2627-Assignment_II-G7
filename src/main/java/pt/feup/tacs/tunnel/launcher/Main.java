@@ -60,7 +60,7 @@ public final class Main {
     Objects.requireNonNull(config, "config");
     BufferedReader input = new BufferedReader(source);
 
-    try (TunnelRun tunnel = Launcher.startSystem(config)) {
+    try (TunnelRun tunnel = Launcher.startSystem(config, output::println)) {
       output.println("Tunnel simulation started. Type 'help' for commands.");
       String line;
       while (true) {

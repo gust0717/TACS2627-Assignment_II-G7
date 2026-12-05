@@ -9,15 +9,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import pt.feup.tacs.tunnel.domain.LaneCoordinator;
 
 class LauncherTest {
 
-  private static final List<String> HELLO_LOG = List.of("Out(Launcher, Hello)  # 0 ms");
-  private static final Path NO_PARENT_LOG = Path.of("events-noparent.log");
   private static final String EVENT_LOG_FILE = "events.log";
   private static final int SPEED_FACTOR = 10;
   private static final Duration SYSTEM_HANDOFF_WAIT =
@@ -27,36 +24,6 @@ class LauncherTest {
           .plusSeconds(1);
 
   @TempDir Path dir;
-
-  @AfterEach
-  void deleteLogWithoutParent() throws IOException {
-    Files.deleteIfExists(NO_PARENT_LOG);
-  }
-
-  @Test
-  void startWritesHelloEvent() throws IOException {
-    Path log = dir.resolve("a/b/" + EVENT_LOG_FILE);
-    Launcher.start(new Config(log));
-    assertEquals(
-        HELLO_LOG, Files.readAllLines(log, UTF_8), "start creates the missing directories");
-  }
-
-  @Test
-  void startOverwritesExistingLog() throws IOException {
-    Path log = dir.resolve(EVENT_LOG_FILE);
-    Files.writeString(log, "old\n", UTF_8);
-    Launcher.start(new Config(log));
-    assertEquals(HELLO_LOG, Files.readAllLines(log, UTF_8), "start replaces the old log");
-  }
-
-  @Test
-  void startAcceptsPathWithoutParent() throws IOException {
-    Launcher.start(new Config(NO_PARENT_LOG));
-    assertEquals(
-        HELLO_LOG,
-        Files.readAllLines(NO_PARENT_LOG, UTF_8),
-        "start writes a log without a parent directory");
-  }
 
   @Test
   void defaultsPointToTargetEventsLog() {

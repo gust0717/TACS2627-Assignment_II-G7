@@ -73,13 +73,11 @@ class LaneCoordinatorHandoffEdgeCasesTest {
   }
 
   @Test
-  void clearanceSelectsFromBothQueuesAndReturnsIdleWhenNoVehicleWaits() {
+  void clearanceSelectsFromBothQueuesOrTheOnlyOneWaiting() {
     LaneCoordinator.Closing bothWait =
         new LaneCoordinator.Closing(LaneCoordinator.Direction.A, 1, 1, 0, true);
     LaneCoordinator.Closing onlyA =
         new LaneCoordinator.Closing(LaneCoordinator.Direction.A, 1, 0, 0, true);
-    LaneCoordinator.Closing noWait =
-        new LaneCoordinator.Closing(LaneCoordinator.Direction.A, 0, 0, 0, true);
 
     assertEquals(
         List.of(
@@ -90,13 +88,10 @@ class LaneCoordinatorHandoffEdgeCasesTest {
             new LaneCoordinator.Decision(
                 new LaneCoordinator.Clearance(
                     LaneCoordinator.Direction.A, LaneCoordinator.Direction.A, 1, 0),
-                List.of(new LaneCoordinator.StartClearance(LaneCoordinator.Direction.A))),
-            new LaneCoordinator.Decision(new LaneCoordinator.Idle(), List.of())),
+                List.of(new LaneCoordinator.StartClearance(LaneCoordinator.Direction.A)))),
         List.of(
-            CoordinatorHandoff.startClearance(bothWait),
-            CoordinatorHandoff.startClearance(onlyA),
-            CoordinatorHandoff.startClearance(noWait)),
-        "both queues alternate, a single queue stays selected, and an empty tunnel idles");
+            CoordinatorHandoff.startClearance(bothWait), CoordinatorHandoff.startClearance(onlyA)),
+        "both queues alternate, and a single queue stays selected");
   }
 
   private static LaneCoordinator.Decision unchanged(LaneCoordinator.State state) {

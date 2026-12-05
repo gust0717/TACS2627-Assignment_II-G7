@@ -188,6 +188,33 @@ the log scales elapsed time back. `launcher` writes the complete log after
 tracecheck form `In(actor, message)  # N ms`, `Out(actor, message)  # N ms`,
 or `Crash(actor, problem)  # N ms`.
 
+#### Table 4b. Event-log names and lines
+
+| Name in the log | Component | Logs |
+|---|---|---|
+| `Driver` | the test driver, or the command-line user, through `launcher`'s ports | `Out` of each input: `Arrive(d)` and `Enter(d)` to device `d`; `Exit(d)` to the device at the destination end, `opposite(d)` |
+| `DeviceA`, `DeviceB` | the simulated end devices | `In` of each input and light command; `Out` of each sensor event and acknowledgement it sends; `Out(DeviceX, Green(X))` or `Out(DeviceX, Red(X))` immediately before its light changes, then `Out(DeviceX, LightSet(X, Green))` or `LightSet(X, Red)` |
+| `EndA`, `EndB` | the end controllers | `In` of each message; `Out` of each message it sends, a light command to the device printed `Green(X)` or `Red(X)` |
+| `Lane` | the lane coordinator | `In` of each message, timer expiries included (`HoldExpired(X)`, `ClearanceExpired(X)`); `Out` of each light command it sends |
+
+Every hop between two components is therefore two lines, the sender's `Out`
+then, later, the receiver's `In`. Starting a timer is not a message and is not
+logged; an ignored message has its `In` line and nothing after it. For
+example, a driver arriving at end A, at an idle tunnel, gives:
+
+```text
+Out(Driver, Arrive(A))
+In(DeviceA, Arrive(A))
+Out(DeviceA, Waiting(A))
+In(EndA, Waiting(A))
+Out(EndA, Request(A))
+In(Lane, Request(A))
+Out(Lane, Green(A))
+```
+
+Lines of components that run at the same time may interleave in any order; a
+chain of hops caused by one input is in causal order.
+
 #### 3.1.1 Actor runtime
 
 Every active object is built on the actor runtime in `application.actor` (D3):
@@ -423,19 +450,25 @@ stateDiagram-v2
     TurningGreen --> TurningGreen: T1 Waiting(d) / send Request(d)
     Green --> Green: T1 Waiting(d) / send Request(d)
     TurningRed --> TurningRed: T1 Waiting(d) / send Request(d)
-    Red --> Red: T2 Entered(d) or Exited(d) / forward to coordinator
-    TurningGreen --> TurningGreen: T2 Entered(d) or Exited(d) / forward to coordinator
-    Green --> Green: T2 Entered(d) or Exited(d) / forward to coordinator
-    TurningRed --> TurningRed: T2 Entered(d) or Exited(d) / forward to coordinator
+    Red --> Red: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
+    TurningGreen --> TurningGreen: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
+    Green --> Green: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
+    TurningRed --> TurningRed: T2 Entered(d) or Exited(opposite(d)) / forward to coordinator
     Red --> TurningGreen: T3 Green(d) / send to device
     TurningGreen --> Green: T4 LightSet(d, Green) / acknowledge coordinator
     Green --> TurningRed: T5 Red(d) / send to device
     TurningRed --> Red: T6 LightSet(d, Red) / acknowledge coordinator
 ```
 
-The end controller holds no lane-allocation state. It forwards sensor events
-in inbox order. It sends `LightSet` to the coordinator only after the device
-confirms the changed signal.
+The end controller holds no lane-allocation state, only its view of its own
+light. It forwards sensor events in inbox order; an exit is reported at the
+destination end, so end `d` forwards `Exited(opposite(d))`. It passes a light
+command to the device only from the state that command changes (`Green` from
+`Red`, `Red` from `Green`), and sends `LightSet` to the coordinator only when
+the device confirms the change under way. Every other message is ignored: a
+light command or confirmation that does not fit the state, and any message
+naming the other end, which a correctly wired system never sends. Its
+decisions are a pure function in `domain` (`EndControllerDecision`, D4).
 
 #### Simulated end device (A or B)
 
@@ -551,6 +584,23 @@ batch goes next. A direction remains selected when it is the only one waiting.
 If both wait, the opposite direction is served after the current batch. A
 crashed actor stops the run instead of attempting recovery.
 
+When the all-red clearance starts, a direction always waits: `Closing(d)` is
+entered only from `Holding(d)`, which needs a request from `opposite(d)`, and
+that direction cannot enter while the light is not its own. So the coordinator
+never returns to `Idle` after its first request, and the decision function has
+no branch for a clearance with no one waiting.
+
+**Limitation: a hold that expires before the green is acknowledged.** The hold
+timer starts at the first opposing request, possibly while `Opening(d)`. If its
+`HoldExpired(d)` arrived before `LightSet(d, Green)`, it would be ignored there
+(no transition), and T16 would not start the hold again, since it was already
+started: the coordinator would stay in `Holding(d)` and the opposite direction
+would wait for ever. This cannot happen under the assumption of section 2.4
+that a green command in flight is acknowledged before `OPPOSITE_REQUEST_HOLD`
+expires (`MAX_HANDOFF_DELAY` < `OPPOSITE_REQUEST_HOLD`); a design that did not
+rely on it would latch the expiry in `Opening(d)` and close as soon as the
+green is acknowledged.
+
 ### 3.4 Implementation modules and dependencies
 
 Each module is a Java package under `pt.feup.tacs.tunnel`, named here by its
@@ -575,7 +625,8 @@ Command names and directions are case-insensitive. `exit A` reports that a
 vehicle travelling from A left at end B. Invalid commands are reported and
 the runner continues. `quit` or end-of-file stops the run and writes its event
 log to the configured path; actor messages still pending at stop may be
-dropped, as specified for the actor runtime. The default log is
+dropped, as specified for the actor runtime. While the run goes on, every
+event-log line is also printed as it is recorded (D18). The default log is
 `target/events.log`, and the default speed factor is 1.
 
 Figure 8 shows the main packages; Table 5 adds `application`'s subpackages.
@@ -644,3 +695,4 @@ kinds of crossing in `application.port`; thread and queue mechanics in
 | D15 | Same-direction vehicles may share a green batch. An opposite-direction request starts a fixed hold; the batch closes when the current light turns red after the hold. If both directions wait, the opposite direction is served next. | Supports throughput while giving drivers time to respond to green and preventing starvation. | J2, A1, A2, P2 |
 | D16 | Bounded response is conditional on the fixed hold, the current batch clearing and its red acknowledgement arriving within `MAX_CROSSING_TIME`, the all-red interval, and the new green acknowledgement within `MAX_HANDOFF_DELAY`. Actor/device crashes and unresponsive hardware are excluded from P2. | A response bound cannot be promised when a car or actuator never progresses. | P2, E1 |
 | D17 | `Main` offers line-based `arrive`, `enter`, `exit`, `help` and `quit` commands, using the default configuration; invalid input is reported without ending the run, and EOF stops it. | Lets a user exercise the simulated system without exposing actors or adapters. | J1, J2 |
+| D18 | The event log can stream each line, as it is recorded, to a thread-safe consumer given by `launcher`; `Main` prints them while the run goes on, and the file is still written whole after `stop()`. | A user at the command line sees the lights change live, not only after `quit`. | D7, D17 |

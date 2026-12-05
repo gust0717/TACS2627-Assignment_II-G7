@@ -57,9 +57,6 @@ final class CoordinatorHandoff {
 
   static LaneCoordinator.Decision startClearance(LaneCoordinator.Closing closing) {
     LaneCoordinator.Direction nextDirection = nextDirection(closing);
-    if (nextDirection == null) {
-      return new LaneCoordinator.Decision(new LaneCoordinator.Idle(), List.of());
-    }
     return new LaneCoordinator.Decision(
         new LaneCoordinator.Clearance(
             closing.direction(), nextDirection, closing.waitingA(), closing.waitingB()),
@@ -76,16 +73,15 @@ final class CoordinatorHandoff {
     return new LaneCoordinator.Decision(updated, List.of());
   }
 
+  // A direction always waits here: Closing is entered only from Holding, which needs an opposite
+  // request, and that direction cannot enter while the light is not its own (SPEC.md 3.3).
   private static LaneCoordinator.Direction nextDirection(LaneCoordinator.Closing closing) {
     boolean waitingA = closing.waitingA() > 0;
     boolean waitingB = closing.waitingB() > 0;
     if (waitingA && waitingB) {
       return closing.direction().opposite();
     }
-    if (waitingA) {
-      return LaneCoordinator.Direction.A;
-    }
-    return waitingB ? LaneCoordinator.Direction.B : null;
+    return waitingA ? LaneCoordinator.Direction.A : LaneCoordinator.Direction.B;
   }
 
   private static LaneCoordinator.Decision unchanged(LaneCoordinator.State state) {

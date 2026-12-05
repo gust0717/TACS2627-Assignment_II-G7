@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-// Verifies: D16
+// Verifies: D17, D18
 class MainTest {
 
   private static final int SPEED_FACTOR = 10;
