@@ -23,7 +23,7 @@ verified only under the assumptions in SPEC.md 2.4; in particular, no scenario
 acknowledges a green after its hold has expired, which would leave the
 coordinator waiting for ever (SPEC.md 3.3, limitation). Actor crashes are covered
 by the actor-runtime unit tests and cause every system scenario to fail if a
-`Crash` line appears.
+`Crash` line appears (section 2, why E1 has no scenario).
 
 ## 2. Test scenarios
 
@@ -33,6 +33,18 @@ by the actor-runtime unit tests and cause every system scenario to fail if a
 | S2 | Competing initial requests | A and B request while the lane is idle; whichever request reaches the coordinator first is served first, then the other direction. No vehicle enters, so both requests stay latched; the run stops after the second green, before its hold expires. Run 10 times, A's input sent first in half the runs and B's in the other half. | Drivers A and B arrive together; wait `OPPOSITE_REQUEST_HOLD + ALL_RED_CLEARANCE + EVENT_SEPARATION + EVENT_SEPARATION`, then stop. | One of two allowed traces, mirror images: A's green handoff then B's, or B's then A's, ending with the second green's acknowledgement. Label each request; require the first direction's `HoldExpired` no earlier than 30 s after the opposing request and bound the second end's actual green output by 120 s after its request. The second green follows the first direction's red acknowledgement and the 5 s all-red interval. Interleavings of the two racing chains are allowed with `...`. | T13–T16 (or T15 then T18, when the second request reaches the coordinator after the first green acknowledgement), T24, T29–T30; J2, A2, P1, P2 |
 | S3 | Closing-order boundary | A car enters while A is green; B requests. Check that the lane becomes empty before the red acknowledgement in one run (in fact before the red command: T21 while holding, then T24) and after it in another (T23, then T25). Unit tests also deliver the final exit after the red command but before its acknowledgement, an entry during closing, and requests from either direction while closing. | In both runs, `Arrive(A)`; wait for its green acknowledgement; `Enter(A)`; `Arrive(B)`. In one run, wait `OPPOSITE_REQUEST_HOLD - EVENT_SEPARATION`; `Exit(A)`; wait `MAX_HANDOFF_DELAY + ALL_RED_CLEARANCE + MAX_HANDOFF_DELAY + EVENT_SEPARATION`. In the other, wait `OPPOSITE_REQUEST_HOLD + MAX_CROSSING_TIME - EVENT_SEPARATION`; `Exit(A)`; wait `ALL_RED_CLEARANCE + MAX_HANDOFF_DELAY + EVENT_SEPARATION`. | Both complete traces require B green only after the A exit, red acknowledgement and 5 s all-red interval. Label B's request; require `Red(A)` no earlier than 30 s after it and bound `Out(DeviceB, Green(B))` by 120 s. | T18, T21, T23–T25, T29–T30 in the system runs; T20, T22, T26 in unit tests; A1, A2, P1, P2 |
 | S4 | Inputs that must be ignored | Attempt an entry while its light is red and report an exit when the lane is empty; neither changes the lane allocation or lights. | `Enter(A)` while red; `Exit(A)` with no preceding entry. | The input deliveries appear, but there is no forwarded `Entered(A)` for the red entry, no green output, and no lane transition caused by the unmatched exit. Unit tests also verify that the decision state remains unchanged. | T9, T27, T28 (unit); P1 |
+
+**E1 has no scenario.** An actor crash is a guarantee of the actor runtime
+(SPEC.md 3.1.1, D3, D9), not tunnel behaviour, so it is tested where it lives:
+the runtime's unit tests cover an exception and an interrupt in an actor, the
+crash reported before the run stops, and a failing observer. A scenario
+reaches the system only through `launcher`'s ports, and no valid driver input
+crashes an actor (T9 and T27 ignore the invalid ones); provoking one would need
+a fault hook in production code, used only by the tests, whereas the system
+tests use the system only as its users do, through `launcher` (section 3.1).
+After a crash the SPEC defines no controller reaction (SPEC.md 2.4 exclusions,
+D16), only that the run stops. Every scenario still fails on a `Crash` line
+(section 3.1).
 
 ## 3. Test implementation
 

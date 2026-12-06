@@ -241,3 +241,13 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** (1) the `Closing -> Idle` branch of `startClearance` (no direction waiting) removed, with its unit-test case; SPEC.md 3.3 now states the invariant that makes it unreachable (`Closing` is entered only from `Holding`, which needs an opposite request) and a comment in `nextDirection` cites it. (2) SPEC.md 3.3 documents the limitation of a `HoldExpired` that arrives before the green acknowledgement, and the SPEC.md 2.4 assumption that excludes it; TEST.md's limitations cite it. `./mvnw verify` passes: 195 unit tests, 14 scenario runs, static checks and coverage.
 - **Wrong, and how it was noticed:** nothing rejected. We preferred removing the branch to an exception guarding the invariant, as the invariant follows from the machine itself and is now written in the SPEC.
 - **Skill used (if any):** review-state-machine (entry 22).
+
+### 24. Why E1 has no scenario (TEST.md 2)
+- **Date / author:** 2026-12-06, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** answer, in the test plan, the gap found when evaluating the scenarios: the exception flow E1 (an actor crashes) has no scenario.
+- **Context given:** SPEC.md (Table 2, 2.4, 3.1.1, D3, D9, D16), TEST.md 1 to 3, the actor runtime's crash tests.
+- **Prompt (summary):** evaluate the scenarios; explain why E1 has no scenario; then write that explanation where a reviewer would look for it.
+- **Accepted:** a note after the scenario table: E1 is a guarantee of the actor runtime, tested by its unit tests; no valid driver input crashes an actor, so a scenario would need a fault hook used only by the tests; the SPEC defines no controller reaction after a crash; every scenario still fails on a `Crash` line. The Limitations paragraph points to it. Written on the report's branch (pull request #10), after merging `main` into it.
+- **Wrong, and how it was noticed:** the first draft said the system "must not have" a fault hook, citing TEST.md 3.1, which says only that system tests use the system through `launcher`; reworded to what 3.1 says. The comparison with the airlock (whose E1, a stuck door, has a controller reaction and so its own scenarios) was kept for the oral discussion, not the document.
+- **Skill used (if any):** none.
