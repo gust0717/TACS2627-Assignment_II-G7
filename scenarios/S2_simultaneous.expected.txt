@@ -1,0 +1,309 @@
+# S2 Competing initial requests (TEST.md section 2). Checks J2, A2, P1, P2.
+# Derived from SPEC.md (Table 4, Table 4b, section 3.3) and TEST.md only,
+# without reading the implementation or any actual log.
+# Arrive(A) and Arrive(B) are sent with no wait between them (in either
+# order), so their chains race. Lines of components that run at the same time
+# may interleave in any order (SPEC.md 3.1), so while the race lasts each line
+# is preceded by `...`, and only lines whose order is fixed in an alternative
+# are listed. The race settles when the coordinator has handled both requests
+# and the first green acknowledgement; from then on one thing happens at a
+# time and the log is listed without gaps, up to the second green's
+# acknowledgement. The run stops before the second hold expires.
+#
+# Six alternatives: A's request reaches the coordinator first (1-3) or B's
+# (4-6, mirror images). In each half, the opposing request reaches the
+# coordinator (1) after the first green acknowledgement (T15, T18), or before
+# it (T14, T16), either (2) before or (3) after the first light's actual green
+# output.
+#
+# Alternative 1: A first; B's request after A's green acknowledgement.
+...
+Out(Driver, Arrive(A))
+...
+In(DeviceA, Arrive(A))  # T7 (device A Red)
+...
+Out(DeviceA, Waiting(A))
+...
+In(EndA, Waiting(A))  # T1 (EndA Red)
+...
+Out(EndA, Request(A))
+...
+tA: In(Lane, Request(A))  # T13 Idle -> OpeningA, latch A
+...
+Out(Lane, Green(A))
+...
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+...
+Out(EndA, Green(A))
+...
+In(DeviceA, Green(A))  # T11 Red -> Green
+...
+Out(DeviceA, Green(A))  within 120000 of tA  # P2: GREEN_RESPONSE_LIMIT
+...
+Out(DeviceA, LightSet(A, Green))
+...
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+...
+Out(EndA, LightSet(A, Green))
+...
+In(Lane, LightSet(A, Green))  # T15 OpeningA -> ActiveA (no B waiting yet)
+...
+tB: In(Lane, Request(B))  # T18 ActiveA -> HoldingA, latch B, start OPPOSITE_REQUEST_HOLD
+In(Lane, HoldExpired(A))  after 30000 of tB  # T29 HoldingA -> ClosingA; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(A))
+In(EndA, Red(A))  # T5 Green -> TurningRed
+Out(EndA, Red(A))
+In(DeviceA, Red(A))  # T12 Green -> Red
+tRed: Out(DeviceA, Red(A))  after 30000 of tB  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceA, LightSet(A, Red))
+In(EndA, LightSet(A, Red))  # T6 TurningRed -> Red
+Out(EndA, LightSet(A, Red))
+tAck: In(Lane, LightSet(A, Red))  # T24 inside == 0: ClosingA -> ClearanceAB, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(B))  after 5000 of tAck  # T30 ClearanceAB -> OpeningB (both wait: opposite of the batch); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(B))
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+Out(EndB, Green(B))
+In(DeviceB, Green(B))  # T11 Red -> Green
+Out(DeviceB, Green(B))  after 5000 of tRed  within 120000 of tB  # P1: ALL_RED_CLEARANCE after A's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T16 A waiting: OpeningB -> HoldingB, start a fresh hold (run stops before it expires)
+or
+# Alternative 2: A first; B's request before A's green output.
+...
+Out(Driver, Arrive(A))
+...
+In(DeviceA, Arrive(A))  # T7 (device A Red)
+...
+Out(DeviceA, Waiting(A))
+...
+In(EndA, Waiting(A))  # T1 (EndA Red)
+...
+Out(EndA, Request(A))
+...
+tA: In(Lane, Request(A))  # T13 Idle -> OpeningA, latch A
+...
+Out(Lane, Green(A))
+...
+tB: In(Lane, Request(B))  # T14 OpeningA: latch B, start OPPOSITE_REQUEST_HOLD
+...
+Out(DeviceA, Green(A))  within 120000 of tA  # T11 output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T16 B waiting, hold already started: OpeningA -> HoldingA
+In(Lane, HoldExpired(A))  after 30000 of tB  # T29 HoldingA -> ClosingA; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(A))
+In(EndA, Red(A))  # T5 Green -> TurningRed
+Out(EndA, Red(A))
+In(DeviceA, Red(A))  # T12 Green -> Red
+tRed: Out(DeviceA, Red(A))  after 30000 of tB  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceA, LightSet(A, Red))
+In(EndA, LightSet(A, Red))  # T6 TurningRed -> Red
+Out(EndA, LightSet(A, Red))
+tAck: In(Lane, LightSet(A, Red))  # T24 inside == 0: ClosingA -> ClearanceAB, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(B))  after 5000 of tAck  # T30 ClearanceAB -> OpeningB (both wait: opposite of the batch); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(B))
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+Out(EndB, Green(B))
+In(DeviceB, Green(B))  # T11 Red -> Green
+Out(DeviceB, Green(B))  after 5000 of tRed  within 120000 of tB  # P1: ALL_RED_CLEARANCE after A's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T16 A waiting: OpeningB -> HoldingB, start a fresh hold (run stops before it expires)
+or
+# Alternative 3: A first; B's request after A's green output, before its acknowledgement reaches the coordinator.
+...
+Out(Driver, Arrive(A))
+...
+In(DeviceA, Arrive(A))  # T7 (device A Red)
+...
+Out(DeviceA, Waiting(A))
+...
+In(EndA, Waiting(A))  # T1 (EndA Red)
+...
+Out(EndA, Request(A))
+...
+tA: In(Lane, Request(A))  # T13 Idle -> OpeningA, latch A
+...
+Out(Lane, Green(A))
+...
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+...
+Out(EndA, Green(A))
+...
+In(DeviceA, Green(A))  # T11 Red -> Green
+...
+Out(DeviceA, Green(A))  within 120000 of tA  # P2: GREEN_RESPONSE_LIMIT
+...
+tB: In(Lane, Request(B))  # T14 OpeningA: latch B, start OPPOSITE_REQUEST_HOLD
+...
+In(Lane, LightSet(A, Green))  # T16 B waiting, hold already started: OpeningA -> HoldingA
+In(Lane, HoldExpired(A))  after 30000 of tB  # T29 HoldingA -> ClosingA; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(A))
+In(EndA, Red(A))  # T5 Green -> TurningRed
+Out(EndA, Red(A))
+In(DeviceA, Red(A))  # T12 Green -> Red
+tRed: Out(DeviceA, Red(A))  after 30000 of tB  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceA, LightSet(A, Red))
+In(EndA, LightSet(A, Red))  # T6 TurningRed -> Red
+Out(EndA, LightSet(A, Red))
+tAck: In(Lane, LightSet(A, Red))  # T24 inside == 0: ClosingA -> ClearanceAB, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(B))  after 5000 of tAck  # T30 ClearanceAB -> OpeningB (both wait: opposite of the batch); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(B))
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+Out(EndB, Green(B))
+In(DeviceB, Green(B))  # T11 Red -> Green
+Out(DeviceB, Green(B))  after 5000 of tRed  within 120000 of tB  # P1: ALL_RED_CLEARANCE after A's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T16 A waiting: OpeningB -> HoldingB, start a fresh hold (run stops before it expires)
+or
+# Alternative 4: B first; A's request after B's green acknowledgement (mirror of 1).
+...
+Out(Driver, Arrive(B))
+...
+In(DeviceB, Arrive(B))  # T7 (device B Red)
+...
+Out(DeviceB, Waiting(B))
+...
+In(EndB, Waiting(B))  # T1 (EndB Red)
+...
+Out(EndB, Request(B))
+...
+tB: In(Lane, Request(B))  # T13 Idle -> OpeningB, latch B
+...
+Out(Lane, Green(B))
+...
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+...
+Out(EndB, Green(B))
+...
+In(DeviceB, Green(B))  # T11 Red -> Green
+...
+Out(DeviceB, Green(B))  within 120000 of tB  # P2: GREEN_RESPONSE_LIMIT
+...
+Out(DeviceB, LightSet(B, Green))
+...
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+...
+Out(EndB, LightSet(B, Green))
+...
+In(Lane, LightSet(B, Green))  # T15 OpeningB -> ActiveB (no A waiting yet)
+...
+tA: In(Lane, Request(A))  # T18 ActiveB -> HoldingB, latch A, start OPPOSITE_REQUEST_HOLD
+In(Lane, HoldExpired(B))  after 30000 of tA  # T29 HoldingB -> ClosingB; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(B))
+In(EndB, Red(B))  # T5 Green -> TurningRed
+Out(EndB, Red(B))
+In(DeviceB, Red(B))  # T12 Green -> Red
+tRed: Out(DeviceB, Red(B))  after 30000 of tA  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceB, LightSet(B, Red))
+In(EndB, LightSet(B, Red))  # T6 TurningRed -> Red
+Out(EndB, LightSet(B, Red))
+tAck: In(Lane, LightSet(B, Red))  # T24 inside == 0: ClosingB -> ClearanceBA, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(A))  after 5000 of tAck  # T30 ClearanceBA -> OpeningA (both wait: opposite of the batch); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(A))
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+Out(EndA, Green(A))
+In(DeviceA, Green(A))  # T11 Red -> Green
+Out(DeviceA, Green(A))  after 5000 of tRed  within 120000 of tA  # P1: ALL_RED_CLEARANCE after B's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T16 B waiting: OpeningA -> HoldingA, start a fresh hold (run stops before it expires)
+or
+# Alternative 5: B first; A's request before B's green output (mirror of 2).
+...
+Out(Driver, Arrive(B))
+...
+In(DeviceB, Arrive(B))  # T7 (device B Red)
+...
+Out(DeviceB, Waiting(B))
+...
+In(EndB, Waiting(B))  # T1 (EndB Red)
+...
+Out(EndB, Request(B))
+...
+tB: In(Lane, Request(B))  # T13 Idle -> OpeningB, latch B
+...
+Out(Lane, Green(B))
+...
+tA: In(Lane, Request(A))  # T14 OpeningB: latch A, start OPPOSITE_REQUEST_HOLD
+...
+Out(DeviceB, Green(B))  within 120000 of tB  # T11 output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T16 A waiting, hold already started: OpeningB -> HoldingB
+In(Lane, HoldExpired(B))  after 30000 of tA  # T29 HoldingB -> ClosingB; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(B))
+In(EndB, Red(B))  # T5 Green -> TurningRed
+Out(EndB, Red(B))
+In(DeviceB, Red(B))  # T12 Green -> Red
+tRed: Out(DeviceB, Red(B))  after 30000 of tA  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceB, LightSet(B, Red))
+In(EndB, LightSet(B, Red))  # T6 TurningRed -> Red
+Out(EndB, LightSet(B, Red))
+tAck: In(Lane, LightSet(B, Red))  # T24 inside == 0: ClosingB -> ClearanceBA, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(A))  after 5000 of tAck  # T30 ClearanceBA -> OpeningA (both wait: opposite of the batch); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(A))
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+Out(EndA, Green(A))
+In(DeviceA, Green(A))  # T11 Red -> Green
+Out(DeviceA, Green(A))  after 5000 of tRed  within 120000 of tA  # P1: ALL_RED_CLEARANCE after B's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T16 B waiting: OpeningA -> HoldingA, start a fresh hold (run stops before it expires)
+or
+# Alternative 6: B first; A's request after B's green output, before its acknowledgement reaches the coordinator (mirror of 3).
+...
+Out(Driver, Arrive(B))
+...
+In(DeviceB, Arrive(B))  # T7 (device B Red)
+...
+Out(DeviceB, Waiting(B))
+...
+In(EndB, Waiting(B))  # T1 (EndB Red)
+...
+Out(EndB, Request(B))
+...
+tB: In(Lane, Request(B))  # T13 Idle -> OpeningB, latch B
+...
+Out(Lane, Green(B))
+...
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+...
+Out(EndB, Green(B))
+...
+In(DeviceB, Green(B))  # T11 Red -> Green
+...
+Out(DeviceB, Green(B))  within 120000 of tB  # P2: GREEN_RESPONSE_LIMIT
+...
+tA: In(Lane, Request(A))  # T14 OpeningB: latch A, start OPPOSITE_REQUEST_HOLD
+...
+In(Lane, LightSet(B, Green))  # T16 A waiting, hold already started: OpeningB -> HoldingB
+In(Lane, HoldExpired(B))  after 30000 of tA  # T29 HoldingB -> ClosingB; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(B))
+In(EndB, Red(B))  # T5 Green -> TurningRed
+Out(EndB, Red(B))
+In(DeviceB, Red(B))  # T12 Green -> Red
+tRed: Out(DeviceB, Red(B))  after 30000 of tA  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceB, LightSet(B, Red))
+In(EndB, LightSet(B, Red))  # T6 TurningRed -> Red
+Out(EndB, LightSet(B, Red))
+tAck: In(Lane, LightSet(B, Red))  # T24 inside == 0: ClosingB -> ClearanceBA, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(A))  after 5000 of tAck  # T30 ClearanceBA -> OpeningA (both wait: opposite of the batch); P1: ALL_RED_CLEARANCE
+Out(Lane, Green(A))
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+Out(EndA, Green(A))
+In(DeviceA, Green(A))  # T11 Red -> Green
+Out(DeviceA, Green(A))  after 5000 of tRed  within 120000 of tA  # P1: ALL_RED_CLEARANCE after B's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T16 B waiting: OpeningA -> HoldingA, start a fresh hold (run stops before it expires)

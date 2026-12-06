@@ -1,0 +1,120 @@
+# S3 Closing-order boundary (TEST.md section 2). Checks A1, A2, P1, P2.
+# Derived from SPEC.md (Table 4, Table 4b, section 3.3) and TEST.md only,
+# without reading the implementation or any actual log.
+# One file for the two scenarios of the feature: each run must match one
+# alternative. Inputs and timer expiries are at least EVENT_SEPARATION apart,
+# so within each alternative the order is fixed: no gaps.
+#
+# Alternative 1: "the lane empties before the red acknowledgement". The exit
+# comes OPPOSITE_REQUEST_HOLD - EVENT_SEPARATION after B's input, i.e. while A
+# is still held green, so the lane is empty before the red command.
+Out(Driver, Arrive(A))
+In(DeviceA, Arrive(A))  # T7 (device A Red, waitingCount 0 -> 1)
+Out(DeviceA, Waiting(A))
+In(EndA, Waiting(A))  # T1 (EndA Red)
+Out(EndA, Request(A))
+tA: In(Lane, Request(A))  # T13 Idle -> OpeningA, latch A
+Out(Lane, Green(A))
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+Out(EndA, Green(A))
+In(DeviceA, Green(A))  # T11 Red -> Green
+Out(DeviceA, Green(A))  within 120000 of tA  # P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T15 OpeningA -> ActiveA
+Out(Driver, Enter(A))
+In(DeviceA, Enter(A))  # T8 waitingCount 1 -> 0
+Out(DeviceA, Entered(A))
+In(EndA, Entered(A))  # T2
+Out(EndA, Entered(A))
+In(Lane, Entered(A))  # T19 ActiveA: waiting A 1 -> 0, inside 0 -> 1
+Out(Driver, Arrive(B))
+In(DeviceB, Arrive(B))  # T7 (device B Red)
+Out(DeviceB, Waiting(B))
+In(EndB, Waiting(B))  # T1 (EndB Red)
+Out(EndB, Request(B))
+tB: In(Lane, Request(B))  # T18 ActiveA -> HoldingA, latch B, start OPPOSITE_REQUEST_HOLD
+Out(Driver, Exit(A))
+In(DeviceB, Exit(A))  # T10 (device B Red)
+Out(DeviceB, Exited(A))
+In(EndB, Exited(A))  # T2
+Out(EndB, Exited(A))
+In(Lane, Exited(A))  # T21 HoldingA, inside 1 > 0: inside 1 -> 0
+In(Lane, HoldExpired(A))  after 30000 of tB  # T29 HoldingA -> ClosingA; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(A))
+In(EndA, Red(A))  # T5 Green -> TurningRed
+Out(EndA, Red(A))
+In(DeviceA, Red(A))  # T12 Green -> Red
+tRed: Out(DeviceA, Red(A))  after 30000 of tB  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceA, LightSet(A, Red))
+In(EndA, LightSet(A, Red))  # T6 TurningRed -> Red
+Out(EndA, LightSet(A, Red))
+tAck: In(Lane, LightSet(A, Red))  # T24 inside == 0: ClosingA -> ClearanceAB, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(B))  after 5000 of tAck  # T30 ClearanceAB -> OpeningB; P1: ALL_RED_CLEARANCE
+Out(Lane, Green(B))
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+Out(EndB, Green(B))
+In(DeviceB, Green(B))  # T11 Red -> Green
+Out(DeviceB, Green(B))  after 5000 of tRed  within 120000 of tB  # P1: ALL_RED_CLEARANCE after A's red output; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T15 OpeningB -> ActiveB (no A waiting)
+or
+# Alternative 2: "the lane empties after the red acknowledgement". The exit
+# comes OPPOSITE_REQUEST_HOLD + MAX_CROSSING_TIME - EVENT_SEPARATION after B's
+# input, after A's red command and its acknowledgement.
+Out(Driver, Arrive(A))
+In(DeviceA, Arrive(A))  # T7 (device A Red, waitingCount 0 -> 1)
+Out(DeviceA, Waiting(A))
+In(EndA, Waiting(A))  # T1 (EndA Red)
+Out(EndA, Request(A))
+tA: In(Lane, Request(A))  # T13 Idle -> OpeningA, latch A
+Out(Lane, Green(A))
+In(EndA, Green(A))  # T3 Red -> TurningGreen
+Out(EndA, Green(A))
+In(DeviceA, Green(A))  # T11 Red -> Green
+Out(DeviceA, Green(A))  within 120000 of tA  # P2: GREEN_RESPONSE_LIMIT
+Out(DeviceA, LightSet(A, Green))
+In(EndA, LightSet(A, Green))  # T4 TurningGreen -> Green
+Out(EndA, LightSet(A, Green))
+In(Lane, LightSet(A, Green))  # T15 OpeningA -> ActiveA
+Out(Driver, Enter(A))
+In(DeviceA, Enter(A))  # T8 waitingCount 1 -> 0
+Out(DeviceA, Entered(A))
+In(EndA, Entered(A))  # T2
+Out(EndA, Entered(A))
+In(Lane, Entered(A))  # T19 ActiveA: waiting A 1 -> 0, inside 0 -> 1
+Out(Driver, Arrive(B))
+In(DeviceB, Arrive(B))  # T7 (device B Red)
+Out(DeviceB, Waiting(B))
+In(EndB, Waiting(B))  # T1 (EndB Red)
+Out(EndB, Request(B))
+tB: In(Lane, Request(B))  # T18 ActiveA -> HoldingA, latch B, start OPPOSITE_REQUEST_HOLD
+In(Lane, HoldExpired(A))  after 30000 of tB  # T29 HoldingA -> ClosingA; P2: OPPOSITE_REQUEST_HOLD
+Out(Lane, Red(A))
+In(EndA, Red(A))  # T5 Green -> TurningRed
+Out(EndA, Red(A))
+In(DeviceA, Red(A))  # T12 Green -> Red
+Out(DeviceA, Red(A))  after 30000 of tB  # P2: OPPOSITE_REQUEST_HOLD (TEST.md 3.3)
+Out(DeviceA, LightSet(A, Red))
+In(EndA, LightSet(A, Red))  # T6 TurningRed -> Red
+Out(EndA, LightSet(A, Red))
+In(Lane, LightSet(A, Red))  # T23 ClosingA, inside 1 > 0: latch red acknowledgement
+Out(Driver, Exit(A))
+In(DeviceB, Exit(A))  # T10 (device B Red)
+tOut: Out(DeviceB, Exited(A))
+In(EndB, Exited(A))  # T2
+Out(EndB, Exited(A))
+tExit: In(Lane, Exited(A))  # T25 inside 1 -> 0, red acknowledged: ClosingA -> ClearanceAB, start ALL_RED_CLEARANCE
+tClr: In(Lane, ClearanceExpired(B))  after 5000 of tExit  # T30 ClearanceAB -> OpeningB; P1: ALL_RED_CLEARANCE
+Out(Lane, Green(B))
+In(EndB, Green(B))  # T3 Red -> TurningGreen
+Out(EndB, Green(B))
+In(DeviceB, Green(B))  # T11 Red -> Green
+Out(DeviceB, Green(B))  after 5000 of tOut  within 120000 of tB  # P1: ALL_RED_CLEARANCE after the emptying exit; P2: GREEN_RESPONSE_LIMIT
+Out(DeviceB, LightSet(B, Green))  within 25000 of tClr  # P2: MAX_HANDOFF_DELAY
+In(EndB, LightSet(B, Green))  # T4 TurningGreen -> Green
+Out(EndB, LightSet(B, Green))
+In(Lane, LightSet(B, Green))  # T15 OpeningB -> ActiveB (no A waiting)

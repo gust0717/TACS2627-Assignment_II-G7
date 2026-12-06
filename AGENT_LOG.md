@@ -16,6 +16,7 @@ One entry per significant task. Each student records at least two agent changes 
 ## Entries
 
 ### 1. Repository skeleton
+- **Date / author:** 2026-11-12, Gustavo Oliveira
 - **Tool and model:** Claude Code, claude-sonnet-5-5
 - **Goal:** create the initial structure (SPEC, TEST, AGENTS, README, logs), following the airlock worked example.
 - **Context given:** the assignment PDF, the kickoff slides, the airlock repository.
@@ -120,3 +121,123 @@ One entry per significant task. Each student records at least two agent changes 
 - **Accepted:** one job with three fail-fast stages; a run on ready pull requests into any branch, on `main` and by hand (a manual run never releases); a release per merge to `main`, with the jar and the coverage report; a ruleset on `main`, to be set by the repository owner; the workflow run locally with act before the pull request; a `skipUnitTests` property, used only by CI, so that no test runs twice. `-T1C` rejected (one module, no gain).
 - **Wrong, and how it was noticed:** TODO (students).
 - **Skill used (if any):** superpowers:brainstorming, superpowers:writing-plans, superpowers:subagent-driven-development.
+
+### 12. Tunnel behavior specification
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** complete the tunnel behavior contract in SPEC.md and TEST.md before controller implementation.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, README.md, the assignment PDF, and the existing scenario/tracecheck conventions.
+- **Prompt (summary):** after finding the tunnel behavior and scenarios were TODO, the user chose specification-first and deferred code until a test-first pull request; clarify traffic flow, hold and clearance timings.
+- **Accepted:** red/green lights; a 30 s hold after an opposite-direction request; wait for the lane to empty and the old red to be acknowledged; a 5 s all-red clearance; 60 s batch-clear bound, 25 s signal-handoff bound and 120 s total green-response bound. Updated SPEC.md and TEST.md only; code and scenarios remain for the test-first implementation.
+- **Wrong, and how it was noticed:** an initial draft allowed immediate direction switching and could alternate green without giving a waiting direction time to start; identified while tracing the state machine, then clarified with the user and added the hold and all-red interval. The shell initially selected Java 8, so Spotless could not load; rerunning with the installed JDK 21.0.12 passed `spotless:apply` and `verify`. No independent review was run.
+- **Skill used (if any):** none.
+
+### 13. First lane-coordinator transition
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** begin the domain implementation with the first request transition.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing JDK actor runtime.
+- **Prompt (summary):** start implementing the tunnel controller incrementally, using test-driven development without writing the full test suite now.
+- **Accepted:** added a focused T13 test first, then implemented the pure domain transition from an initial request to `Opening(direction)` plus `Green(direction)`. Both directions and the event-log message forms are checked. The coordinator actor and remaining transitions are not implemented yet.
+- **Wrong, and how it was noticed:** the first full verification found PMD violations in the new test's assertion style; split the checks and added assertion messages without weakening rules. `./mvnw spotless:apply` and `./mvnw verify` then passed under JDK 21.0.12.
+- **Skill used (if any):** java-lsp-tools.
+
+### 14. Opening and green-acknowledgement transitions
+- **Date / author:** 2026-12-01, Copilot
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** continue the coordinator's pure domain decisions through T16.
+- **Context given:** SPEC.md 3.3 and TEST.md 3.1; the existing T13 implementation.
+- **Prompt (summary):** continue implementation in small TDD increments, surface any uncertain decisions, and report completed and remaining work.
+- **Accepted:** added focused failing tests, then implemented T14 request counting during `Opening`, one `StartHold(activeDirection)` action for the first opposite request only, and T15/T16 selection of `Active` or `Holding` when green is acknowledged. Updated T13's result to include immutable waiting counts and action lists; covered both directions and repeated requests. No actor, timers, ports, launcher wiring, or scenarios were added.
+- **Wrong, and how it was noticed:** verification first flagged repeated `"direction"` literals under PMD; replaced them with one named constant. `./mvnw spotless:apply` and `./mvnw verify` passed under JDK 21.0.12, including architecture and coverage gates.
+- **Skill used (if any):** none.
+
+### 15. Coordinator completion and tunnel runtime
+- **Date / author:** 2026-12-02, Copilot.
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** implement coordinator transitions T17-T30 and wire the tunnel's actors, simulated devices, event log, and launcher.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing coordinator and actor runtime.
+- **Prompt (summary):** continue the system implementation in small increments, keep decisions documented, and report completed and missing work.
+- **Accepted:** completed the remaining coordinator state and message handling, including queueing, entry/exit accounting, red confirmation, clearance, and next-direction selection. Added the end controller and coordinator actors, simulated devices, message/event ports, speed-scaled configuration, event-log adapter, `Launcher.startSystem`, and the driver-facing `TunnelRun`. Clarified the T16 fresh-hold rule and request selection during clearance in SPEC.md. Added focused transition, device, log, shutdown, and system handoff tests; `./mvnw verify` passes with the existing 90% line and branch gates.
+- **Wrong, and how it was noticed:** the first handoff smoke test assumed A's asynchronous arrival would be processed first; the observed trace showed B could win the initial race. The test now accepts either first direction and checks the invariant that it turns red before the queued opposite turns green. PMD and JaCoCo also found issues during integration; fixed the implementation/tests without weakening checks or editing expected logs.
+- **Skill used (if any):** java-lsp-tools.
+
+### 16. Interactive command-line runner
+- **Date / author:** 2026-12-02, Copilot.
+- **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
+- **Goal:** expose the simulated tunnel to a user through the command line.
+- **Context given:** SPEC.md, TEST.md, and the launcher/runtime implementation.
+- **Prompt (summary):** create an interactive command-line runner; the user chose line-based commands and the existing default configuration.
+- **Accepted:** `Main` starts the actor system and accepts `arrive`, `enter`, `exit`, `help`, and `quit`; invalid input is reported and EOF shuts down cleanly. The default configuration writes `target/events.log`. Added focused scripted-input tests and documented the command grammar and shutdown behavior in SPEC.md, TEST.md, and README.md.
+- **Wrong, and how it was noticed:** `Main` previously only wrote the hello log; the command-line entry point now starts `Launcher.startSystem` instead. Review also highlighted that actor messages may still be pending at stop, so shutdown behavior is documented and the full event log is only written when the run stops.
+- **Skill used (if any):** none.
+
+### 17. Build back to green: live event output (D18)
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** make `./mvnw verify` pass again on `main`, which failed in `MainTest.printsLiveSignalEventsBeforeStopping`.
+- **Context given:** SPEC.md, TEST.md, AGENTS.md; the failing build output; `Launcher`, `Main`, `EventLog`.
+- **Prompt (summary):** evaluate the state of `main`, plan what is missing, then implement it phase by phase.
+- **Accepted:** the event log already accepted a live consumer, but `Launcher.startSystem` never passed one and `Main` never printed; added `Launcher.startSystem(Config, Consumer<String>)` and `Main` passes its output. `EventLog` and `MainTest` cited a D18 that SPEC.md did not have: added D18 (live output) to Table 6 and to the command-line runner section, spec first; `MainTest` now cites D17 and D18 instead of D16 (bounded response). README: JDK 21 required (on JDK 25 JaCoCo fails with "Unsupported class file major version 69"), Windows notes, and the console now shows events live.
+- **Wrong, and how it was noticed:** the first evaluation blamed the failing test on the environment (JDK 25 breaking JaCoCo); rerunning with JDK 21 failed the same way, which showed the feature was simply not wired. The first plan also claimed transitions T2-T6, T8-T11, T20, T21, T25 and T29 had no test; a closer look found they are cited through ranges (`Verifies: T17-T30`), though T1-T12 were checked only by a smoke test.
+- **Skill used (if any):** none.
+
+### 18. End controller as a state machine (T1-T6)
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** make the end controller's code conform to its state machine in SPEC.md 3.3.
+- **Context given:** SPEC.md 3.3, the `LaneCoordinator` decision function as the model to follow, `EndController`, `EndControllerMessage`, `DeviceMessage`.
+- **Prompt (summary):** the SPEC gives the controller four states (Red, TurningGreen, Green, TurningRed), but the code was a stateless relay; we chose to give the code its state rather than simplify the SPEC.
+- **Accepted:** a pure decision function `domain.EndControllerDecision` (D4), test first: a table test of T1-T6 (forwarding checked in all four states) and of the 40 ignored (state, message) pairs; `EndController` now only runs it and sends what was decided. Behaviour changes: a light command that does not fit the state, a confirmation of no change under way and any message naming the other end are ignored, where the relay forwarded them or crashed. SPEC.md 3.3: T2 corrected from `Exited(d)` to `Exited(opposite(d))`, matching the device's T10 (an exit is reported at the destination end), and the ignored messages listed.
+- **Wrong, and how it was noticed:** the SPEC's T2 (`Exited(d)`) contradicted T10 (`Exited(opposite(d))`); found while writing the table test from the diagram. Checked before ignoring out-of-state commands that the coordinator sends `Red` only after the green acknowledgement (`Holding` is reached only through T16), so the controller never drops a command the protocol relies on.
+- **Skill used (if any):** none.
+
+### 19. System-test infrastructure and scenario inputs (S1-S4)
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** run the scenarios of TEST.md against the real system; until now the only scenario, S0, started the hello-world launcher, so no system test touched the tunnel.
+- **Context given:** SPEC.md, TEST.md 2 and 3, `ScenarioSteps`, `Launcher`, `TunnelRun`, tracecheck/README.md, the airlock skills.
+- **Prompt (summary):** implement the missing parts of the plan, test first, phase by phase.
+- **Accepted:** spec first: SPEC.md Table 4b (the event log's names and the two lines of every hop), TEST.md 3.3 (step vocabulary with named-time waits, `the light at A turns green`, `drivers A and B arrive together`, whole-log checks). Then `ScenarioSteps`/`ScenarioRun` start the system through `launcher`; `LogProperties` checks P1 and P2 over the whole log, from the devices' lines, with unit tests that break each part (`P1CheckTest`, `P2CheckTest`); `Tracecheck` runs on `python3`, `python` or `py`; each run keeps its own log and verdict. Feature files S1-S4 (inputs only). S0, `Launcher.start` and `Config(Path)` removed. Skills `derive-expected-log`, `add-scenario`, `review-state-machine` adapted from the airlock example into `.github/skills/`.
+- **Wrong, and how it was noticed:** TEST.md's S2 waited `GREEN_RESPONSE_LIMIT + EVENT_SEPARATION`; tracing the coordinator's machine showed that, with no vehicle entering, both requests stay latched and the lights alternate every 35 s, so the log would hold four handoffs and the stop would fall near an event; S2 now stops after the second green. TEST.md's S1 placed the second exit exactly at `MAX_CROSSING_TIME` after the red command, the edge of its own assumption; moved one `EVENT_SEPARATION` earlier. My first version of the test code had 25 PMD findings (too many methods and asserts, complexity, `System.out`); fixed in the code, no rule weakened. All four scenarios passed at their first run: the behaviour already existed, so entry 21 checks that they can fail.
+- **Skill used (if any):** none (the three skills were written in this task).
+
+### 20. Expected logs S1-S4 by an independent oracle
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code subagent (general-purpose), claude-opus-5-5, in a fresh context
+- **Goal:** expected logs that do not share the mistakes of the session that read the code.
+- **Context given:** only SPEC.md, TEST.md, tracecheck/README.md, the skill and the four feature files; told not to open `src/`, `target/`, `config/`, actual logs, the agent log or the git history, and to run nothing. It confirmed it read only those files.
+- **Prompt (summary):** follow `derive-expected-log`: every hop, transition ids in comments, the time bounds of TEST.md 3.3, `or`/`...` only where the specification leaves the order open; report every interpretation.
+- **Accepted:** the four files, unchanged: S1 and S4 complete with no gaps; S3 two alternatives (one per run); S2 six alternatives (A or B first, times three orders of the second request against the first green), with `...` only in the race. All matched at the first run; the ten S2 runs matched alternatives 2, 3, 5 and 6, so the race really varies.
+- **Wrong, and how it was noticed:** its report found that TEST.md's coverage column overstated S3 (T20, T22, T26 are only in unit tests; its first run empties the lane before the red command, not just before the acknowledgement) and understated S2 (it can take T18); TEST.md corrected. It also noted that tracecheck's README does not say whether a line may carry two `within` bounds, so the `MAX_HANDOFF_DELAY` bound sits on the acknowledgement line. **The students must still review these files** (assignment section 7).
+- **Skill used (if any):** derive-expected-log.
+
+### 21. Evidence that the system tests can fail
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** since every scenario passed at once, show that they detect real faults (airlock README, "prove early that your adapted setup really tests something").
+- **Context given:** `LaneCoordinatorActor`, `CoordinatorHandoff`, the scenarios.
+- **Prompt (summary):** put one bug at a time in the controller, run the system tests, revert.
+- **Accepted:** bug 1, no all-red interval (the clearance timer set to 0 ms): P1 failed in S1, in all ten S2 runs and in S3; S4, with no change of direction, still passed. Bug 2, clearance started at the red acknowledgement whatever the vehicles inside: P1 failed in exactly S1 and S3's second run, the only runs with vehicles inside at that moment. Both reverted (`git checkout`); recorded in TEST.md 3.1.
+- **Wrong, and how it was noticed:** nothing rejected.
+- **Skill used (if any):** none.
+
+### 22. Design-conformance review of the decision functions
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** TEST.md criterion 3: each decision function against its state machine, ignored messages included.
+- **Context given:** SPEC.md 3.3; `EndControllerDecision`, `EndDevice.onMessage`, `LaneCoordinator`, `CoordinatorRequests`, `CoordinatorTraffic`, `CoordinatorHandoff`.
+- **Prompt (summary):** review transition by transition; report, do not change.
+- **Accepted:** the end controller conforms (entry 18, with a table test of every transition and ignored message); the device conforms (T7-T12, `EndDeviceTest`). The coordinator conforms to T13-T30, with three findings for the students to decide: (1) `startClearance` goes to `Idle` when no one waits, a branch not in the diagram but unreachable, since `Closing` is entered only from `Holding`, which needs an opposite request; (2) a `HoldExpired` that arrives while still `Opening` is ignored, and T16 does not restart a hold already started, so the coordinator would stay `Holding` for ever: this happens only outside SPEC.md 2.4's assumption (the green acknowledged before the hold expires), but a robust design would latch the expiry; (3) an entry right after a green cannot be lost in `Opening`, since the device sends `LightSet` before `Entered` and each FIFO chain (device, end, lane) keeps that order.
+- **Wrong, and how it was noticed:** nothing changed; findings (1) and (2) left to the students.
+- **Skill used (if any):** review-state-machine.
+
+### 23. Coordinator review findings: dead branch removed, lost hold documented
+- **Date / author:** 2026-12-02, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** act on findings (1) and (2) of entry 22.
+- **Context given:** entry 22; SPEC.md 3.3; `CoordinatorHandoff`, `LaneCoordinatorHandoffEdgeCasesTest`.
+- **Prompt (summary):** the agent proposed documenting (2) and removing or guarding (1); we chose to document (2) and remove the dead code of (1).
+- **Accepted:** (1) the `Closing -> Idle` branch of `startClearance` (no direction waiting) removed, with its unit-test case; SPEC.md 3.3 now states the invariant that makes it unreachable (`Closing` is entered only from `Holding`, which needs an opposite request) and a comment in `nextDirection` cites it. (2) SPEC.md 3.3 documents the limitation of a `HoldExpired` that arrives before the green acknowledgement, and the SPEC.md 2.4 assumption that excludes it; TEST.md's limitations cite it. `./mvnw verify` passes: 195 unit tests, 14 scenario runs, static checks and coverage.
+- **Wrong, and how it was noticed:** nothing rejected. We preferred removing the branch to an exception guarding the invariant, as the invariant follows from the machine itself and is now written in the SPEC.
+- **Skill used (if any):** review-state-machine (entry 22).
