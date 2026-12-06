@@ -13,6 +13,23 @@ One entry per significant task. Each student records at least two agent changes 
 - **Wrong, and how it was noticed:**
 - **Skill used (if any):**
 
+## Code review checklist
+
+Every change an agent makes is reviewed with this list before it is merged (assignment section 6).
+
+- [ ] Each decision function matches its state machine in SPEC.md 3.3, transition by transition, and ignores every other message
+- [ ] Timing edge cases: `>` or `>=`, and no input or stop placed on a time bound or within `SLACK` of an event
+- [ ] A late or unexpected message is ignored in every state
+- [ ] The opposite green is commanded only after the lane is empty, the red is acknowledged and `ALL_RED_CLEARANCE` has passed (P1)
+- [ ] Every timer is cancelled, or its expiry ignored, when its state is left
+- [ ] No exception swallowed, no catch of `Exception` or `Throwable`; `InterruptedException` restores the interrupt flag
+- [ ] No unbounded queues, and no shared state between components other than the clock, the log and the stop flag
+- [ ] No sleep or clock in a decision function, and no locks or `synchronized` outside `application.actor`
+- [ ] Every `switch` on a sealed message is exhaustive, with no `default`
+- [ ] Every timing value is a named constant that matches SPEC.md or TEST.md
+- [ ] The change cites the ids it serves, and no expected log was edited to make a test pass
+- [ ] `./mvnw verify` passes, and the change has its entry in this log
+
 ## Entries
 
 ### 1. Repository skeleton
@@ -123,7 +140,7 @@ One entry per significant task. Each student records at least two agent changes 
 - **Skill used (if any):** superpowers:brainstorming, superpowers:writing-plans, superpowers:subagent-driven-development.
 
 ### 12. Tunnel behavior specification
-- **Date / author:** 2026-12-01, Copilot
+- **Date / author:** 2026-12-01, Nathália Couto
 - **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
 - **Goal:** complete the tunnel behavior contract in SPEC.md and TEST.md before controller implementation.
 - **Context given:** SPEC.md, TEST.md, AGENTS.md, README.md, the assignment PDF, and the existing scenario/tracecheck conventions.
@@ -133,7 +150,7 @@ One entry per significant task. Each student records at least two agent changes 
 - **Skill used (if any):** none.
 
 ### 13. First lane-coordinator transition
-- **Date / author:** 2026-12-01, Copilot
+- **Date / author:** 2026-12-01, Nathália Couto
 - **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
 - **Goal:** begin the domain implementation with the first request transition.
 - **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing JDK actor runtime.
@@ -143,7 +160,7 @@ One entry per significant task. Each student records at least two agent changes 
 - **Skill used (if any):** java-lsp-tools.
 
 ### 14. Opening and green-acknowledgement transitions
-- **Date / author:** 2026-12-01, Copilot
+- **Date / author:** 2026-12-01, Nathália Couto
 - **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
 - **Goal:** continue the coordinator's pure domain decisions through T16.
 - **Context given:** SPEC.md 3.3 and TEST.md 3.1; the existing T13 implementation.
@@ -153,7 +170,7 @@ One entry per significant task. Each student records at least two agent changes 
 - **Skill used (if any):** none.
 
 ### 15. Coordinator completion and tunnel runtime
-- **Date / author:** 2026-12-02, Copilot.
+- **Date / author:** 2026-12-02, Nathália Couto
 - **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
 - **Goal:** implement coordinator transitions T17-T30 and wire the tunnel's actors, simulated devices, event log, and launcher.
 - **Context given:** SPEC.md, TEST.md, AGENTS.md, and the existing coordinator and actor runtime.
@@ -163,7 +180,7 @@ One entry per significant task. Each student records at least two agent changes 
 - **Skill used (if any):** java-lsp-tools.
 
 ### 16. Interactive command-line runner
-- **Date / author:** 2026-12-02, Copilot.
+- **Date / author:** 2026-12-02, Nathália Couto
 - **Tool and model:** Copilot SDK in VS Code (model not exposed to the session).
 - **Goal:** expose the simulated tunnel to a user through the command line.
 - **Context given:** SPEC.md, TEST.md, and the launcher/runtime implementation.
@@ -179,7 +196,7 @@ One entry per significant task. Each student records at least two agent changes 
 - **Context given:** SPEC.md, TEST.md, AGENTS.md; the failing build output; `Launcher`, `Main`, `EventLog`.
 - **Prompt (summary):** evaluate the state of `main`, plan what is missing, then implement it phase by phase.
 - **Accepted:** the event log already accepted a live consumer, but `Launcher.startSystem` never passed one and `Main` never printed; added `Launcher.startSystem(Config, Consumer<String>)` and `Main` passes its output. `EventLog` and `MainTest` cited a D18 that SPEC.md did not have: added D18 (live output) to Table 6 and to the command-line runner section, spec first; `MainTest` now cites D17 and D18 instead of D16 (bounded response). README: JDK 21 required (on JDK 25 JaCoCo fails with "Unsupported class file major version 69"), Windows notes, and the console now shows events live.
-- **Wrong, and how it was noticed:** the first evaluation blamed the failing test on the environment (JDK 25 breaking JaCoCo); rerunning with JDK 21 failed the same way, which showed the feature was simply not wired. The first plan also claimed transitions T2-T6, T8-T11, T20, T21, T25 and T29 had no test; a closer look found they are cited through ranges (`Verifies: T17-T30`), though T1-T12 were checked only by a smoke test.
+- **Wrong, and how it was noticed:** the first evaluation blamed the failing test on the environment (JDK 25 breaking JaCoCo); rerunning with JDK 21 failed the same way, which showed the feature was simply not wired. The first plan also claimed transitions T2-T6, T8-T11, T20, T21, T25 and T29 had no test. Gustavo rejected that plan and asked for it to be redone. The second pass checked each claim and found these transitions cited through ranges (`Verifies: T17-T30`), though T1-T12 were checked only by a smoke test.
 - **Skill used (if any):** none.
 
 ### 18. End controller as a state machine (T1-T6)
@@ -250,4 +267,24 @@ One entry per significant task. Each student records at least two agent changes 
 - **Prompt (summary):** evaluate the scenarios; explain why E1 has no scenario; then write that explanation where a reviewer would look for it.
 - **Accepted:** a note after the scenario table: E1 is a guarantee of the actor runtime, tested by its unit tests; no valid driver input crashes an actor, so a scenario would need a fault hook used only by the tests; the SPEC defines no controller reaction after a crash; every scenario still fails on a `Crash` line. The Limitations paragraph points to it. Written on the report's branch (pull request #10), after merging `main` into it.
 - **Wrong, and how it was noticed:** the first draft said the system "must not have" a fault hook, citing TEST.md 3.1, which says only that system tests use the system through `launcher`; reworded to what 3.1 says. The comparison with the airlock (whose E1, a stuck door, has a controller reaction and so its own scenarios) was kept for the oral discussion, not the document.
+- **Skill used (if any):** none.
+
+### 25. Retrospective draft points (RETROSPECTIVE.md)
+- **Date / author:** 2026-12-06, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** fill the sections the assignment asks of the retrospective (section 5) with points drawn from the agent log, for the students to rewrite.
+- **Context given:** RETROSPECTIVE.md (the former REPORT.md), AGENT_LOG.md, the assignment PDF.
+- **Prompt (summary):** propose what the retrospective is missing, then write those points into it.
+- **Accepted:** REPORT.md renamed to RETROSPECTIVE.md, replacing the empty skeleton; sections added: what worked well, what did not work, what we would improve, collaboration between people and agents, agent mistakes (a table, each with its entry), and one heading per student for the personal reflections, left empty. Every point cites the entry it comes from; who did entries 12 to 16, how the roles rotated and each student's two rejected changes are left as TODOs.
+- **Wrong, and how it was noticed:** the agent claimed that the assignment asks for no report, only a retrospective. It proposed moving REPORT.md's process content into RETROSPECTIVE.md, then shrinking or deleting the report. Gustavo corrected it: the report is the retrospective, so the file was renamed, not taken apart. The first proposal also placed the coordinator's immediate switching in entry 13; reading the log showed it is entry 12. The assignment asks for reports "written by you, short and personal": these points are a draft for the students to rewrite, and the personal reflections are theirs.
+- **Skill used (if any):** none.
+
+### 26. Retrospective completed for review; code review checklist
+- **Date / author:** 2026-12-06, Gustavo Oliveira
+- **Tool and model:** Claude Code (VS Code), claude-opus-5-5
+- **Goal:** fill the retrospective's remaining sections, and add the code review checklist the assignment asks for (section 6), which the repository did not have.
+- **Context given:** RETROSPECTIVE.md, AGENT_LOG.md, SPEC.md 2.2 and 3.3, AGENTS.md, the assignment PDF, the airlock example's checklist (`java/AGENT_LOG.md`), the git history.
+- **Prompt (summary):** propose what else the retrospective could hold, then do all of it.
+- **Accepted:** RETROSPECTIVE.md, which gets an introduction, a problem analysis (the two hazards, and the 120 s bound as the sum of the hold, the crossing, the all-red interval and the handoff), the problem domain, a conclusion and the airlock reference. New points: the specification as a living document; no review checklist until the end; libraries adopted before approval; Copilot and Claude Code; the division of roles without rotation, as the students decided. A code review checklist, adapted from the airlock example to the tunnel, added to this log, and AGENTS.md now requires it. Entries 12 to 16 had Copilot as their author; set to Nathália Couto, who committed them.
+- **Wrong, and how it was noticed:** the first plan put the checklist in a new pull-request template; the airlock example keeps it in the agent log, and the assignment asks for the repository laid out as in the example, so it moved there. The first airlock reference had an invented title; replaced by the title of its README. The personal reflections, each student's two rejected changes, the review of the expected logs and the teachers' answer on the libraries are left to the students.
 - **Skill used (if any):** none.
