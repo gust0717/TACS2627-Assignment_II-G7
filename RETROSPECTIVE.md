@@ -153,6 +153,7 @@ All of these levels of testing not only ensure the correct behaviour and design 
   - The Copilot sessions did not expose their model, and no independent review was run on them (entry 12).
   - With Claude Code, the model is recorded and reviews ran in fresh sessions or isolated subagents (entries 2 to 4, 20). That is what let the oracle stay independent of the code.
   <!-- TODO (students): your own impression of the two tools. -->
+  - Nathália (own impression): I prefer working with Claude, but I did not have Claude Pro at the time, and I have Copilot Pro through my U.Porto account, so I used Copilot. In other projects where I used Claude, I felt it wrote more structured, easier-to-read code than Copilot and made fewer mistakes. Still, I did not have many problems with Copilot in this project, so it is just a personal preference.
 - **The agent proposed, we decided.** Examples:
   - Cucumber for the inputs, with tracecheck for the outputs (entry 4);
   - a stateful end controller instead of a relay (entry 18);
@@ -197,7 +198,11 @@ I participated mostly in the discussion of the problem and design of the solutio
 
 ### Nathália Couto
 
-<!-- TODO: written by Nathália -->
+This project was a new experience for me. I had used AI in development before, but in an assisted way, writing the code together with it. Here the agent wrote almost all of the code, and I learned to guide it: specify first, ask for small test-first steps, and ask it to point out the decisions it was unsure of instead of making them alone. I think this will also make me better at AI-assisted development.
+
+Building on Bruno's foundations, I used Copilot to complete the tunnel's specification in SPEC.md and TEST.md, and then to implement the lane coordinator (T13 to T30), the actors and simulated devices, the event log and the command-line runner. I asked it to work test first, but not to write the whole test suite, since the group had agreed that the full tests would be a separate task.
+
+The agent's first draft of the coordinator switched direction immediately, with no hold and no all-red interval. I caught it while tracing the state machine, and we added both to the specification before the code. Later, a test assumed that end A always arrived first, but the trace showed that B could win the race, so the test now checks the invariant instead. PMD and JaCoCo also forced fixes in the code rather than in the rules. Looking back, I should have recorded the model and asked for an independent review of my sessions, as the rest of the group did with Claude Code.
 
 ## Conclusion
 
