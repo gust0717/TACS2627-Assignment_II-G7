@@ -188,7 +188,9 @@ All of these levels of testing not only ensure the correct behaviour and design 
 
 ### Bruno Alves
 
-<!-- TODO: written by Bruno -->
+I believe this project was a great opportunity to learn how to build software based on a SDD approach assisted by an AI agent. More than solving a specific problem it was a great opportunity to understand how the foundations (e.g. harness) of an AI project are important to leverage the implementation through different AI agents. 
+
+From a personal perspective, I believe all the software industry is taking the first steps in this greenfield area, and in that sense having an approach where architecture arises and is specified upfront it is something that I like because allow us to be more focused on software architecture instead of implementation details (e.g. frameworks).
 
 ### Gustavo Oliveira
 
